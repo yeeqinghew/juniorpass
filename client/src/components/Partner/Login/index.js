@@ -33,15 +33,24 @@ const PartnerLogin = () => {
             width: "300px",
           }}
         >
-          <Image
-            src={require("../../../images/logopngResize.png")}
-            preview={false}
+          <div
             style={{
-              margin: 24,
-              textAlign: "center",
-              width: "auto",
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
             }}
-          />
+          >
+            <Image
+              src={require("../../../images/logopngResize.png")}
+              preview={false}
+              style={{
+                margin: 8,
+                textAlign: "center",
+                width: "auto",
+              }}
+            />
+          </div>
+
           <Form
             name="normal_login"
             className="login-form"
@@ -53,6 +62,14 @@ const PartnerLogin = () => {
             }}
             onFinish={handleLogin}
           >
+            <Title
+              level={3}
+              style={{
+                textAlign: "center",
+              }}
+            >
+              Partner Login
+            </Title>
             <Form.Item
               name="email"
               rules={[
