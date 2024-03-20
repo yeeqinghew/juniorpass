@@ -34,4 +34,16 @@ router.post("/login", async (req, res) => {
   }
 });
 
+// USERS
+router.get("/getAllUsers", async (req, res) => {
+  // TODO: use middleware to check if user is superadmin
+  try {
+    const allUsers = await pool.query("SELECT * FROM users");
+    res.json(allUsers.rows);
+  } catch (err) {
+    console.error(err.message);
+    res.status(500);
+  }
+});
+
 module.exports = router;
