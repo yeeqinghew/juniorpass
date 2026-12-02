@@ -37,6 +37,7 @@ import { fetchWithAuth, API_ENDPOINTS } from "../../utils/api";
 import useWindowDimensions from "../../hooks/useWindowDimensions";
 import { WEEKDAYS } from "../../constants";
 import { applyTimeToDate } from "../../utils/timeHelpers";
+import { sortAgeGroupDefinitions, sortAgeGroupNames } from "../../utils/ageGroups";
 import {
   getListingPackageTypes,
   getPackageTypeLabel,
@@ -138,7 +139,9 @@ const Classes = () => {
 
         if (ageResponse.ok) {
           const ageData = await ageResponse.json();
-          setAgeGroups(Array.isArray(ageData) ? ageData : []);
+          setAgeGroups(
+            Array.isArray(ageData) ? sortAgeGroupDefinitions(ageData) : [],
+          );
         }
 
         if (packageResponse.ok) {
@@ -717,7 +720,10 @@ const Classes = () => {
                             <div className="class-listing-footer">
                               <span>
                                 Ages{" "}
-                                {normaliseArrayValue(listing?.age_groups)
+                                {sortAgeGroupNames(
+                                  normaliseArrayValue(listing?.age_groups),
+                                  ageGroups,
+                                )
                                   .map(getListingAgeLabel)
                                   .join(", ") || "All"}
                               </span>

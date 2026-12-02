@@ -29,6 +29,7 @@ import {
 } from "@ant-design/icons";
 import { fetchWithAuth, API_ENDPOINTS } from "../../utils/api";
 import { safeExternalHttpsUrl } from "../../utils/safeUrl";
+import { sortAgeGroupNames } from "../../utils/ageGroups";
 import "./index.css";
 
 const { Title, Text, Paragraph } = Typography;
@@ -425,7 +426,7 @@ const Partner = () => {
                             </div>
                           )}
                           <div className="listing-tags">
-                            {getAgeGroups(listing)
+                            {sortAgeGroupNames(getAgeGroups(listing))
                               .slice(0, 2)
                               .map((age, idx) => (
                                 <Tag key={idx} className="age-tag">
