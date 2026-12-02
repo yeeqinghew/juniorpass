@@ -1,3 +1,5 @@
+@import '../../../styles/variables.css';
+
 .jp-calendar-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -70,7 +72,7 @@
   flex-wrap: wrap;
   gap: 14px;
   margin: 14px 0 8px;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-muted);
   font-size: 12px;
 }
 
@@ -87,8 +89,8 @@
   background: var(--primary-dark);
 }
 
-.jp-calendar-legend i.is-rescheduled { background: #fa8c16; }
-.jp-calendar-legend i.is-cancelled { background: #ff4d4f; }
+.jp-calendar-legend i.is-rescheduled { background: var(--color-warning); }
+.jp-calendar-legend i.is-cancelled { background: var(--color-error); }
 
 .jp-calendar .ant-picker-calendar-header {
   padding: 8px 0 12px;
@@ -96,7 +98,7 @@
 
 .jp-calendar .ant-picker-content th {
   padding: 8px 0;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -152,7 +154,7 @@
 }
 
 .jp-calendar-child.is-rescheduled .jp-child-icon {
-  box-shadow: 0 0 0 2px #fa8c16;
+  box-shadow: 0 0 0 2px var(--color-warning);
 }
 
 .jp-child-icon {
@@ -173,13 +175,13 @@
 }
 
 .jp-child-icon.is-girl {
-  background: #fff0f6;
-  color: #eb2f96;
+  background: var(--bg-light-pink);
+  color: var(--accent-pink-dark);
 }
 
 .jp-child-icon.is-neutral {
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--color-neutral-bg);
+  color: var(--text-muted);
 }
 
 .jp-child-icon.is-compact {
@@ -193,7 +195,7 @@
   height: 28px;
   border: 2px solid white;
   border-radius: 50%;
-  background: #f1f5f9;
+  background: var(--color-neutral-bg);
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
   object-fit: cover;
 }
@@ -235,22 +237,22 @@
 }
 
 .jp-calendar-chip.is-rescheduled {
-  border-left-color: #fa8c16;
-  background: #fff7e6;
-  color: #874d00;
+  border-left-color: var(--color-warning);
+  background: var(--color-warning-light);
+  color: var(--color-warning-amber);
 }
 
 .jp-calendar-chip.is-cancelled {
-  border-left-color: #ff4d4f;
-  background: #fff1f0;
-  color: #a8071a;
+  border-left-color: var(--color-error);
+  background: var(--color-error-light);
+  color: var(--color-error-dark);
   text-decoration: line-through;
 }
 
 .jp-calendar-chip.is-past {
-  border-left-color: #94a3b8;
-  background: #f5f5f5;
-  color: #64748b;
+  border-left-color: var(--color-neutral-slate);
+  background: var(--color-neutral-muted-bg);
+  color: var(--text-muted);
   opacity: 0.75;
 }
 
@@ -273,7 +275,7 @@
 
 .jp-agenda-header {
   padding-bottom: 14px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-light);
 }
 
 .jp-agenda-list {
@@ -297,9 +299,9 @@
   background: var(--bg-white);
 }
 
-.jp-agenda-item.is-rescheduled { border-left-color: #fa8c16; }
-.jp-agenda-item.is-cancelled { border-left-color: #ff4d4f; background: #fffafa; }
-.jp-agenda-item.is-past { border-left-color: #94a3b8; opacity: 0.72; }
+.jp-agenda-item.is-rescheduled { border-left-color: var(--color-warning); }
+.jp-agenda-item.is-cancelled { border-left-color: var(--color-error); background: var(--color-cancelled-bg); }
+.jp-agenda-item.is-past { border-left-color: var(--color-neutral-slate); opacity: 0.72; }
 
 .jp-agenda-time {
   display: flex;
@@ -308,7 +310,7 @@
 }
 
 .jp-agenda-time span {
-  color: var(--text-secondary, #64748b);
+  color: var(--text-muted);
   font-size: 11px;
 }
 
@@ -341,11 +343,11 @@
   text-transform: capitalize;
 }
 
-.jp-makeup-tag.is-pending { color: #8a5a00; background: #fff8e1; }
+.jp-makeup-tag.is-pending { color: var(--color-warning-pending); background: var(--color-warning-pending-bg); }
 .jp-makeup-tag.is-offered { color: var(--primary-dark); background: var(--bg-light-blue); }
-.jp-makeup-tag.is-confirmed { color: #237804; background: #f6ffed; }
+.jp-makeup-tag.is-confirmed { color: var(--color-success-dark); background: var(--color-success-light); }
 .jp-makeup-tag.is-rejected,
-.jp-makeup-tag.is-withdrawn { color: var(--text-secondary); background: #f5f5f5; }
+.jp-makeup-tag.is-withdrawn { color: var(--text-secondary); background: var(--color-neutral-muted-bg); }
 
 @media (max-width: 1100px) {
   .jp-calendar-layout { grid-template-columns: 1fr; }
@@ -437,7 +439,7 @@
     border: 1px solid transparent;
     border-radius: 20px;
     background: transparent;
-    color: var(--text-secondary, #64748b);
+    color: var(--text-muted);
     cursor: pointer;
   }
 
@@ -460,7 +462,7 @@
   }
 
   .jp-mobile-child-icons small {
-    color: var(--text-secondary, #64748b);
+    color: var(--text-muted);
     font-size: 8px;
     line-height: 14px;
   }

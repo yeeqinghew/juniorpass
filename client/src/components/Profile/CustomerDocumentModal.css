@@ -1,3 +1,5 @@
+@import '../../styles/variables.css';
+
 .customer-document-modal .ant-modal-content {
   overflow: hidden;
   padding: 0;
@@ -186,7 +188,7 @@
     position: fixed;
     inset: 0;
     width: 100%;
-    background: #ffffff;
+    background: var(--bg-white);
   }
 
   .customer-document-close {

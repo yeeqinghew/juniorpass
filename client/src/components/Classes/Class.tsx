@@ -74,7 +74,7 @@ const toCredits = (dollarValue, dollarsPerCredit) => {
   const dollars = Number(dollarValue);
   const rate = Number(dollarsPerCredit);
   return Number.isFinite(dollars) && dollars > 0 && Number.isFinite(rate) && rate > 0
-    ? Math.ceil(dollars / rate)
+    ? Math.round(dollars / rate)
     : null;
 };
 
