@@ -1,7 +1,7 @@
 const { AsyncLocalStorage } = require("node:async_hooks");
 
 const requestContext = new AsyncLocalStorage();
-const SENSITIVE_KEY = /(?:password|passcode|secret|token|authorization|cookie|otp|signature|api[-_]?key|medical|allerg|emergency|pickup|waiver|date[_-]?of[_-]?birth|dob)/i;
+const SENSITIVE_KEY = /(?:password|passcode|secret|token|authorization|cookie|otp|signature|api[-_]?key|medical|allerg|emergency|pickup|waiver|date[_-]?of[_-]?birth|dob|(?:full|first|last)?[_-]?name|phone|mobile|address|contact|nric|national[_-]?id|passport|bank[_-]?(?:account|number)|card[_-]?(?:number|pan)|cvv)/i;
 const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const MAX_DEPTH = 6;
