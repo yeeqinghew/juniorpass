@@ -502,6 +502,8 @@ CREATE TABLE payment_requests (
     user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     amount NUMERIC(10, 2) NOT NULL,
     credits INTEGER NOT NULL CHECK (credits > 0),
+    topup_offer_code VARCHAR(50)
+        CHECK (topup_offer_code IS NULL OR topup_offer_code IN ('FIRST_TOPUP_8', 'FIRST_TOPUP_15')),
     reference_number VARCHAR(255) UNIQUE NOT NULL,
     hitpay_payment_id VARCHAR(255) UNIQUE NOT NULL,
     status payment_status NOT NULL DEFAULT 'PENDING',
@@ -525,6 +527,11 @@ CREATE UNIQUE INDEX referrals_rewarded_payment_request_uidx
 CREATE INDEX payment_requests_completed_user_idx
     ON payment_requests(user_id, created_at, request_id)
     WHERE status = 'COMPLETED';
+
+CREATE UNIQUE INDEX payment_requests_first_topup_active_uidx
+    ON payment_requests(user_id)
+    WHERE topup_offer_code IS NOT NULL
+      AND status IN ('PENDING', 'COMPLETED');
 
 -- Stores a sanitised audit trail of HitPay delivery attempts. Raw request
 -- bodies and HMAC signatures are deliberately excluded.
@@ -745,6 +752,18 @@ CREATE TABLE platform_setting_history (
     changed_at TIMESTAMP DEFAULT NOW(),
     effective_from TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+INSERT INTO platform_setting_history
+    (setting_key, old_value, new_value, changed_by, effective_from)
+VALUES ('first_topup_promotion_enabled', NULL, 1, NULL, NOW());
+
+INSERT INTO platform_setting_history
+    (setting_key, old_value, new_value, changed_by, effective_from)
+VALUES
+    ('first_topup_credits_1', NULL, 8, NULL, NOW()),
+    ('first_topup_credits_2', NULL, 15, NULL, NOW()),
+    ('first_topup_rate_8', NULL, 9.75, NULL, NOW()),
+    ('first_topup_rate_15', NULL, 9.45, NULL, NOW());
 
 -- Immutable actor-attributed history for sensitive operational mutations.
 CREATE TABLE audit_events (

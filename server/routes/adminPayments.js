@@ -100,7 +100,7 @@ function getSectionQuery(section, status, search, limit, offset) {
       values,
       from: `FROM payment_requests pr JOIN users u ON u.user_id = pr.user_id`,
       where,
-      select: `SELECT pr.request_id, pr.amount, pr.credits, pr.reference_number,
+      select: `SELECT pr.request_id, pr.amount, pr.credits, pr.topup_offer_code, pr.reference_number,
         pr.hitpay_payment_id, pr.status, pr.webhook_received, pr.settled_at,
         pr.receipt_email_sent_at, pr.created_at, pr.updated_at,
         u.user_id, u.name AS user_name, u.email AS user_email`,

@@ -14,6 +14,7 @@ const { getDollarsPerCredit } = require("../utils/platformSettings");
 const {
   CREDIT_PRICING_SETTING_KEYS,
   getActiveCreditPricingTiers,
+  getCreditPricingTier,
   serializeCreditPricingTiers,
 } = require("../utils/creditPricing");
 const { issueAuthSession, revokeAuthSession } = require("../utils/authSession");
@@ -26,6 +27,14 @@ const {
 } = require("../services/auditLog.service");
 const { escapeHtml } = require("../utils/contentSecurity");
 const { parseCategoryIds } = require("../utils/categories");
+const {
+  FIRST_TOPUP_PROMOTION_SETTING_KEY,
+  FIRST_TOPUP_OFFERS,
+  FIRST_TOPUP_PACKAGE_SETTING_KEYS,
+  getFirstTopupOffers,
+  isFirstTopupPromotionEnabled,
+  serializeFirstTopupOffer,
+} = require("../services/firstTopupOffers.service");
 
 const ADMIN_BOOKING_STATUSES = new Set([
   "all",
@@ -287,6 +296,221 @@ router.put(
       await db.query("ROLLBACK");
       console.error("Unable to update parent credit pricing:", error.message);
       return res.status(500).json({ error: "Unable to update credit pricing" });
+    } finally {
+      db.release();
+    }
+  },
+);
+
+router.get(
+  "/settings/first-topup-promotion",
+  authorization,
+  adminOnly,
+  async (_req, res) => {
+    try {
+      const [enabled, offers, history, pricingHistory] = await Promise.all([
+        isFirstTopupPromotionEnabled(pool),
+        getFirstTopupOffers(pool),
+        pool.query(
+          `SELECT psh.old_value, psh.new_value, psh.changed_at,
+                  psh.effective_from, a.username AS changed_by_name
+           FROM platform_setting_history psh
+           LEFT JOIN admins a ON a.admin_id = psh.changed_by
+           WHERE psh.setting_key = $1
+           ORDER BY psh.effective_from DESC, psh.history_id DESC
+           LIMIT 20`,
+          [FIRST_TOPUP_PROMOTION_SETTING_KEY],
+        ),
+        pool.query(
+          `SELECT psh.setting_key, psh.old_value, psh.new_value,
+                  psh.changed_at, a.username AS changed_by_name
+           FROM platform_setting_history psh
+           LEFT JOIN admins a ON a.admin_id = psh.changed_by
+           WHERE psh.setting_key = ANY($1::text[])
+           ORDER BY psh.effective_from DESC, psh.history_id DESC
+           LIMIT 40`,
+          [FIRST_TOPUP_PACKAGE_SETTING_KEYS],
+        ),
+      ]);
+      return res.json({
+        enabled,
+        packages: offers.map((offer) => ({
+          ...serializeFirstTopupOffer(offer),
+          credit_key: offer.creditSettingKey,
+          rate_key: offer.rateSettingKey,
+        })),
+        history: history.rows.map((row) => ({
+          old_enabled: row.old_value == null ? null : Number(row.old_value) === 1,
+          new_enabled: Number(row.new_value) === 1,
+          changed_at: row.changed_at,
+          effective_from: row.effective_from,
+          changed_by_name: row.changed_by_name || "System",
+        })),
+        pricing_history: pricingHistory.rows.map((row) => ({
+          key: row.setting_key,
+          old_rate: row.old_value == null ? null : Number(row.old_value),
+          new_rate: Number(row.new_value),
+          changed_at: row.changed_at,
+          changed_by_name: row.changed_by_name || "System",
+        })),
+      });
+    } catch (error) {
+      console.error("Unable to load first top-up promotion setting:", error.message);
+      return res.status(500).json({ error: "Unable to load promotion setting" });
+    }
+  },
+);
+
+router.put(
+  "/settings/first-topup-promotion/pricing",
+  authorization,
+  adminOnly,
+  async (req, res) => {
+    const packages = req.body.packages;
+    if (!packages || typeof packages !== "object") {
+      return res.status(400).json({ error: "Both promotional packages are required" });
+    }
+
+    const submitted = FIRST_TOPUP_OFFERS.map((offer) => ({
+      ...offer,
+      credits: Number(packages[offer.code]?.credits),
+      rate: Number(packages[offer.code]?.rate),
+    }));
+    if (submitted.some(({ credits }) => !Number.isSafeInteger(credits) || credits < 1 || credits > 1000)) {
+      return res.status(400).json({ error: "Package credits must be whole numbers between 1 and 1,000" });
+    }
+    if (submitted[1].credits <= submitted[0].credits) {
+      return res.status(400).json({
+        error: "The second package must contain more credits than the first package",
+      });
+    }
+    if (submitted.some(({ rate }) => !Number.isFinite(rate) || rate < 0.01 || rate > 1000)) {
+      return res.status(400).json({ error: "Promotional rates must be between $0.01 and $1,000" });
+    }
+    if (submitted[1].rate > submitted[0].rate) {
+      return res.status(400).json({
+        error: "The larger package cannot cost more per credit than the smaller package",
+      });
+    }
+
+    const db = await pool.connect();
+    try {
+      await db.query("BEGIN");
+      const [previousOffers, standardTiers] = await Promise.all([
+        getFirstTopupOffers(db),
+        getActiveCreditPricingTiers(db),
+      ]);
+      for (const offer of submitted) {
+        const standardTier = getCreditPricingTier(offer.credits, standardTiers);
+        const standardRate = standardTier.rateInCents / 100;
+        if (offer.rate >= standardRate) {
+          await db.query("ROLLBACK");
+          return res.status(400).json({
+            error: `The ${offer.credits}-credit promotional rate must be lower than its standard $${standardRate.toFixed(2)} rate`,
+          });
+        }
+      }
+
+      const previousByKey = new Map(
+        previousOffers.flatMap((offer) => [
+          [offer.creditSettingKey, offer.credits],
+          [offer.rateSettingKey, offer.rateInCents / 100],
+        ]),
+      );
+      for (const offer of submitted) {
+        for (const [key, value] of [
+          [offer.creditSettingKey, offer.credits],
+          [offer.rateSettingKey, offer.rate],
+        ]) {
+          await db.query(
+            `INSERT INTO platform_setting_history
+               (setting_key, old_value, new_value, changed_by, effective_from)
+             VALUES ($1, $2, $3, $4, NOW())`,
+            [key, previousByKey.get(key), value, req.user],
+          );
+        }
+      }
+      await recordAuditEvent(db, {
+        actorType: AUTH_ROLES.ADMIN,
+        actorId: req.user,
+        action: "FIRST_TOPUP_PROMOTION_PRICING_CHANGED",
+        entityType: "promotion_setting",
+        entityId: "first_topup_promotion_pricing",
+        before: Object.fromEntries(previousByKey),
+        after: Object.fromEntries(
+          submitted.flatMap((offer) => [
+            [offer.creditSettingKey, offer.credits],
+            [offer.rateSettingKey, offer.rate],
+          ]),
+        ),
+        requestId: requestAuditId(req),
+      });
+      await db.query("COMMIT");
+      return res.json({
+        packages: submitted.map((offer) => ({
+          code: offer.code,
+          credits: offer.credits,
+          rate: offer.rate,
+          total: Number((offer.credits * offer.rate).toFixed(2)),
+        })),
+      });
+    } catch (error) {
+      await db.query("ROLLBACK");
+      console.error("Unable to update first top-up promotion pricing:", error.message);
+      return res.status(500).json({ error: "Unable to update promotion pricing" });
+    } finally {
+      db.release();
+    }
+  },
+);
+
+router.put(
+  "/settings/first-topup-promotion",
+  authorization,
+  adminOnly,
+  async (req, res) => {
+    if (typeof req.body.enabled !== "boolean") {
+      return res.status(400).json({ error: "Enabled must be true or false" });
+    }
+
+    const db = await pool.connect();
+    try {
+      await db.query("BEGIN");
+      const previous = await isFirstTopupPromotionEnabled(db);
+      const result = await db.query(
+        `INSERT INTO platform_setting_history
+           (setting_key, old_value, new_value, changed_by, effective_from)
+         VALUES ($1, $2, $3, $4, NOW())
+         RETURNING changed_at, effective_from`,
+        [
+          FIRST_TOPUP_PROMOTION_SETTING_KEY,
+          previous ? 1 : 0,
+          req.body.enabled ? 1 : 0,
+          req.user,
+        ],
+      );
+      await recordAuditEvent(db, {
+        actorType: AUTH_ROLES.ADMIN,
+        actorId: req.user,
+        action: req.body.enabled
+          ? "FIRST_TOPUP_PROMOTION_ENABLED"
+          : "FIRST_TOPUP_PROMOTION_PAUSED",
+        entityType: "promotion_setting",
+        entityId: FIRST_TOPUP_PROMOTION_SETTING_KEY,
+        before: { enabled: previous },
+        after: { enabled: req.body.enabled },
+        requestId: requestAuditId(req),
+      });
+      await db.query("COMMIT");
+      return res.json({
+        enabled: req.body.enabled,
+        changed_at: result.rows[0].changed_at,
+        effective_from: result.rows[0].effective_from,
+      });
+    } catch (error) {
+      await db.query("ROLLBACK");
+      console.error("Unable to update first top-up promotion setting:", error.message);
+      return res.status(500).json({ error: "Unable to update promotion setting" });
     } finally {
       db.release();
     }

@@ -37,6 +37,19 @@ type PaymentResponse = {
   status?: string;
 };
 
+type FirstTopupOffer = {
+  code: string;
+  credits: number;
+  rate: number;
+  total: number;
+};
+
+type FirstTopupOptions = {
+  eligible: boolean;
+  hasActiveCheckout: boolean;
+  offers: FirstTopupOffer[];
+};
+
 const TopupModal = ({
   isTopUpModalOpen,
   setIsTopUpModalOpen,
@@ -45,12 +58,19 @@ const TopupModal = ({
   const [isLoading, setIsLoading] = useState(false);
   const [modalStep, setModalStep] = useState<ModalStep>("form");
   const [selectedCredits, setSelectedCredits] = useState<number | null>(null);
+  const [firstTopupOptions, setFirstTopupOptions] = useState<FirstTopupOptions | null>(null);
+  const [topupOptionsLoading, setTopupOptionsLoading] = useState(false);
+  const [topupOptionsError, setTopupOptionsError] = useState(false);
   const { user, reauthenticate } = useUserContext();
   const { tiers, loading: pricingLoading, error: pricingError } = useCreditPricing();
   const isPollingRef = useRef(false);
 
   const selectedTier = getCreditPricingTier(selectedCredits, tiers);
-  const paymentAmount = calculateCreditPrice(selectedCredits, tiers);
+  const selectedOffer = firstTopupOptions?.eligible
+    ? firstTopupOptions.offers.find((offer) => offer.credits === selectedCredits) || null
+    : null;
+  const paymentAmount = selectedOffer?.total ?? calculateCreditPrice(selectedCredits, tiers);
+  const effectiveRate = selectedOffer?.rate ?? selectedTier?.rate ?? null;
   usePageScrollLock(isTopUpModalOpen && modalStep === "loading");
 
   const closeModal = () => {
@@ -83,6 +103,36 @@ const TopupModal = ({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!isTopUpModalOpen) return;
+
+    let active = true;
+    setTopupOptionsLoading(true);
+    setTopupOptionsError(false);
+    fetchWithAuth(API_ENDPOINTS.GET_TOPUP_OPTIONS)
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load first top-up offers");
+        return response.json() as Promise<FirstTopupOptions>;
+      })
+      .then((options) => {
+        if (active) setFirstTopupOptions(options);
+      })
+      .catch((error) => {
+        console.error("Unable to load first top-up offers:", error);
+        if (active) {
+          setFirstTopupOptions(null);
+          setTopupOptionsError(true);
+        }
+      })
+      .finally(() => {
+        if (active) setTopupOptionsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isTopUpModalOpen]);
 
   const pollPaymentStatus = (referenceNumber: string) => {
     let attempts = 0;
@@ -187,7 +237,10 @@ const TopupModal = ({
       setIsLoading(true);
       const response = await fetchWithAuth(API_ENDPOINTS.INIT_PAYMENT, {
         method: "POST",
-        body: JSON.stringify({ credits: selectedCredits }),
+        body: JSON.stringify({
+          credits: selectedCredits,
+          offer_code: selectedOffer?.code || null,
+        }),
       });
 
       const payment = (await response.json()) as PaymentResponse;
@@ -235,7 +288,11 @@ const TopupModal = ({
       }
     } catch (error) {
       console.error("Error initializing HitPay:", error);
-      toast.error("Failed to initiate payment. Please try again.");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to initiate payment. Please try again.",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -273,6 +330,49 @@ const TopupModal = ({
             </div>
           </div>
 
+          {topupOptionsLoading && (
+            <div className="topup-offer-loading">
+              <Spin size="small" />
+              <Text>Checking your first top-up offers…</Text>
+            </div>
+          )}
+          {topupOptionsError && (
+            <Text className="topup-offer-error">
+              Top-up options are temporarily unavailable. Please reopen this window to try again.
+            </Text>
+          )}
+
+          {firstTopupOptions?.eligible && (
+            <div className="topup-first-offer-section">
+              <div className="topup-first-offer-heading">
+                <div>
+                  <Text strong>First top-up offer</Text>
+                  <Text>Choose one introductory package. Available once.</Text>
+                </div>
+                <span>New</span>
+              </div>
+              <div className="topup-first-offer-list">
+                {firstTopupOptions.offers.map((offer) => {
+                  const isSelected = selectedOffer?.code === offer.code;
+                  return (
+                    <button
+                      type="button"
+                      key={offer.code}
+                      className={`topup-first-offer ${isSelected ? "selected" : ""}`}
+                      onClick={() => setSelectedCredits(offer.credits)}
+                      aria-pressed={isSelected}
+                    >
+                      <strong>{offer.credits} credits</strong>
+                      <span>SGD {offer.rate.toFixed(2)} per credit</span>
+                      <small>SGD {offer.total.toFixed(2)} total</small>
+                      <CheckOutlined />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <label className="topup-input-label" htmlFor="topup-credit-amount">
             Number of credits
           </label>
@@ -297,7 +397,7 @@ const TopupModal = ({
               <Text type="danger">Credit pricing is temporarily unavailable.</Text>
             )}
             {tiers.map((tier) => {
-              const isSelected = selectedTier?.min === tier.min;
+              const isSelected = !selectedOffer && selectedTier?.min === tier.min;
 
               return (
                 <button
@@ -342,7 +442,7 @@ const TopupModal = ({
             <div>
               <span>Rate</span>
               <strong>
-                {selectedTier ? `SGD ${selectedTier.rate.toFixed(2)}` : "—"}
+                {effectiveRate !== null ? `SGD ${effectiveRate.toFixed(2)}` : "—"}
               </strong>
             </div>
           </div>
@@ -356,7 +456,9 @@ const TopupModal = ({
 
           <Text className="topup-order-note">
             {selectedTier
-              ? "Your tier rate has been applied automatically."
+              ? selectedOffer
+                ? "Your one-time first top-up rate has been applied."
+                : "Your tier rate has been applied automatically."
               : "Choose an amount to see your total."}
           </Text>
         </aside>
@@ -382,9 +484,11 @@ const TopupModal = ({
             loading={isLoading}
             className="topup-pay-btn"
             onClick={onHandleTopUp}
-            disabled={!selectedTier}
+            disabled={!selectedTier || topupOptionsLoading || topupOptionsError}
           >
-            {selectedTier
+            {topupOptionsLoading
+              ? "Checking offers"
+              : selectedTier
               ? `Pay SGD ${paymentAmount.toFixed(2)}`
               : "Choose credits"}
           </Button>

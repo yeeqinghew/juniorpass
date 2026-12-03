@@ -23,6 +23,11 @@ const {
   completeWebhookEvent,
   recordWebhookEvent,
 } = require("../services/paymentWebhookAudit.service");
+const {
+  getFirstTopupEligibility,
+  getFirstTopupOffer,
+  isFirstTopupPromotionEnabled,
+} = require("../services/firstTopupOffers.service");
 
 const hitpaySandboxApiKey = process.env.HITPAY_SANDBOX_API_KEY;
 const hitpaySandboxSecretKey = process.env.HITPAY_SANDBOX_SECRET_KEY;
@@ -57,132 +62,189 @@ function formatSGDateTime(date) {
   return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
 }
 
-// initiates payment and stores it.
+router.get(
+  "/topup-options",
+  authorization,
+  handlePaymentRoute(async (req, res) => {
+    const eligibility = await getFirstTopupEligibility(pool, req.user);
+    res.json(eligibility);
+  }),
+);
+
+// Initiates one checkout at a time. The user row lock makes first-top-up
+// eligibility and checkout creation atomic across browser tabs.
 router.post(
   "/init",
   authorization,
   handlePaymentRoute(async (req, res) => {
     const credits = Number(req.body.credits);
-    const pricingTiers = await getActiveCreditPricingTiers(pool);
-    const amount = calculateCreditPrice(credits, pricingTiers);
+    const offerCode = req.body.offer_code
+      ? String(req.body.offer_code).trim()
+      : null;
+    const offer = offerCode ? await getFirstTopupOffer(pool, offerCode) : null;
+    if (offerCode && !offer) {
+      return res.status(400).json({ error: "This top-up offer is invalid" });
+    }
+    if (offer && credits !== offer.credits) {
+      return res.status(400).json({ error: "This top-up offer does not match the selected credits" });
+    }
+
+    const pricingTiers = offer ? null : await getActiveCreditPricingTiers(pool);
+    const amount = offer
+      ? ((offer.credits * offer.rateInCents) / 100).toFixed(2)
+      : calculateCreditPrice(credits, pricingTiers);
     if (!amount) {
       return res
         .status(400)
         .json({ error: "Credits must be a positive whole number" });
     }
 
-    const userResult = await pool.query(
-      "SELECT user_id, email, name FROM users WHERE user_id = $1",
-      [req.user],
-    );
-    if (userResult.rowCount === 0) {
-      return res.status(404).json({ error: "User not found" });
-    }
-    const { user_id, email, name } = userResult.rows[0];
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
 
-    const ref_num = uuidv4(); // Generate a unique reference number
-    // Generate expiry 10 minutes from now
-    const expiryDate = formatSGDateTime(new Date(Date.now() + 10 * 60 * 1000));
+      // Settlement locks payment rows before the wallet row. Clean up expired
+      // checkouts first to preserve that same lock order and avoid deadlocks.
+      await client.query(
+        `UPDATE payment_requests
+         SET status = 'FAILED', updated_at = NOW()
+         WHERE user_id = $1
+           AND status = 'PENDING'
+           AND created_at <= NOW() - INTERVAL '15 minutes'`,
+        [req.user],
+      );
 
-    // Determine webhook URL based on environment
-    // Priority: WEBHOOK_URL > NODE_ENV-specific > fallback
-    let webhookUrl;
-    const nodeEnv = process.env.NODE_ENV || "development";
-
-    if (process.env.WEBHOOK_URL) {
-      // Explicit webhook URL takes highest priority
-      webhookUrl = process.env.WEBHOOK_URL;
-    } else {
-      // Auto-detect based on NODE_ENV
-      switch (nodeEnv) {
-        case "production":
-          webhookUrl = process.env.PRODUCTION_URL
-            ? `${process.env.PRODUCTION_URL}/payment/webhook`
-            : "https://api.juniorpass.sg/payment/webhook";
-          break;
-        case "staging":
-          webhookUrl = process.env.STAGING_URL
-            ? `${process.env.STAGING_URL}/payment/webhook`
-            : "https://juniorpass-staging.up.railway.app/payment/webhook";
-          break;
-        default: // development
-          webhookUrl = process.env.NGROK_URL
-            ? `${process.env.NGROK_URL}/payment/webhook`
-            : "https://063e-116-15-191-147.ngrok-free.app/payment/webhook";
+      const userResult = await client.query(
+        `SELECT user_id, email, name
+         FROM users WHERE user_id = $1
+         FOR UPDATE`,
+        [req.user],
+      );
+      if (userResult.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: "User not found" });
       }
-    }
+      const { user_id, email, name } = userResult.rows[0];
 
-    const resp = await fetch(
-      "https://api.sandbox.hit-pay.com/v1/payment-requests",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-BUSINESS-API-KEY": hitpaySandboxApiKey,
+      const paymentState = await client.query(
+        `SELECT
+           EXISTS (
+             SELECT 1 FROM payment_requests
+             WHERE user_id = $1 AND status = 'COMPLETED'
+           ) AS has_completed_topup,
+           EXISTS (
+             SELECT 1 FROM payment_requests
+             WHERE user_id = $1 AND status = 'PENDING'
+           ) AS has_active_checkout`,
+        [user_id],
+      );
+      if (paymentState.rows[0].has_active_checkout) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          error: "You already have an active top-up checkout. Please complete or close it before starting another.",
+        });
+      }
+      if (offer && paymentState.rows[0].has_completed_topup) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          error: "First top-up offers are only available before your first completed top-up.",
+        });
+      }
+      if (offer && !(await isFirstTopupPromotionEnabled(client))) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          error: "The first top-up promotion is currently paused.",
+        });
+      }
+
+      const ref_num = uuidv4();
+      const expiryDate = formatSGDateTime(new Date(Date.now() + 10 * 60 * 1000));
+
+      // Determine webhook URL based on environment.
+      let webhookUrl;
+      const nodeEnv = process.env.NODE_ENV || "development";
+
+      if (process.env.WEBHOOK_URL) {
+        webhookUrl = process.env.WEBHOOK_URL;
+      } else {
+        switch (nodeEnv) {
+          case "production":
+            webhookUrl = process.env.PRODUCTION_URL
+              ? `${process.env.PRODUCTION_URL}/payment/webhook`
+              : "https://api.juniorpass.sg/payment/webhook";
+            break;
+          case "staging":
+            webhookUrl = process.env.STAGING_URL
+              ? `${process.env.STAGING_URL}/payment/webhook`
+              : "https://juniorpass-staging.up.railway.app/payment/webhook";
+            break;
+          default:
+            webhookUrl = process.env.NGROK_URL
+              ? `${process.env.NGROK_URL}/payment/webhook`
+              : "https://063e-116-15-191-147.ngrok-free.app/payment/webhook";
+        }
+      }
+
+      const resp = await fetch(
+        "https://api.sandbox.hit-pay.com/v1/payment-requests",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-BUSINESS-API-KEY": hitpaySandboxApiKey,
+          },
+          body: JSON.stringify({
+            amount,
+            currency: "SGD",
+            email,
+            purpose: "",
+            name,
+            reference_number: ref_num,
+            description: offer ? "First top-up offer" : "Top up store credit",
+            redirect_url: getPaymentRedirectUrl(req),
+            webhook: webhookUrl,
+            expiry_date: expiryDate,
+          }),
         },
-        body: JSON.stringify({
-          amount,
-          currency: "SGD",
-          email,
-          purpose: "",
-          name,
-          reference_number: ref_num,
-          description: "Top up store credit",
-          redirect_url: getPaymentRedirectUrl(req),
-          webhook: webhookUrl,
-          expiry_date: expiryDate, // 10 minutes expiry
-        }),
-      },
-    );
+      );
 
-    const response = await resp.json();
-    if (!resp.ok || !response.id || !response.url) {
-      console.error("HitPay payment-request creation failed:", {
-        status: resp.status,
-        error: response.error || response.message || response,
+      const response = await resp.json();
+      if (!resp.ok || !response.id || !response.url) {
+        await client.query("ROLLBACK");
+        console.error("HitPay payment-request creation failed:", {
+          status: resp.status,
+          error: response.error || response.message || response,
+        });
+        return res.status(502).json({
+          error: "Unable to create payment request. Please try again shortly.",
+        });
+      }
+
+      await client.query(
+        `INSERT INTO payment_requests
+          (user_id, amount, credits, topup_offer_code, reference_number, hitpay_payment_id)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [user_id, amount, credits, offerCode, ref_num, response.id],
+      );
+      await client.query("COMMIT");
+
+      return res.status(200).json({
+        id: response.id,
+        url: response.url,
+        reference_number: ref_num,
+        amount,
+        credits,
+        offer_code: offerCode,
       });
-      return res.status(502).json({
-        error: "Unable to create payment request. Please try again shortly.",
-      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error.code === "23505") {
+        return res.status(409).json({ error: "This first top-up offer has already been claimed" });
+      }
+      throw error;
+    } finally {
+      client.release();
     }
-
-    const {
-      id,
-      name: resName,
-      email: resEmail,
-      phone,
-      amount: resAmount,
-      currency,
-      status,
-      purpose,
-      payment_methods,
-      url,
-      redirect_url,
-      webhook,
-      send_sms,
-      send_email,
-      sms_status,
-      email_status,
-      allow_repeated_payments,
-      expiry_date,
-      created_at,
-      updated_at,
-    } = response;
-
-    await pool.query(
-      `INSERT INTO payment_requests
-      (user_id, amount, credits, reference_number, hitpay_payment_id)
-      VALUES ($1, $2, $3, $4, $5)`,
-      [user_id, amount, credits, ref_num, response.id],
-    );
-
-    res.status(200).json({
-      id: response.id,
-      url: response.url,
-      reference_number: ref_num,
-      amount,
-      credits,
-    });
   }),
 );
 
