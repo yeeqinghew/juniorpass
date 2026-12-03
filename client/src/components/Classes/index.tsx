@@ -37,7 +37,11 @@ import { fetchWithAuth, API_ENDPOINTS } from "../../utils/api";
 import useWindowDimensions from "../../hooks/useWindowDimensions";
 import { WEEKDAYS } from "../../constants";
 import { applyTimeToDate } from "../../utils/timeHelpers";
-import { sortAgeGroupDefinitions, sortAgeGroupNames } from "../../utils/ageGroups";
+import {
+  getCompleteAgeRangeLabel,
+  sortAgeGroupDefinitions,
+  sortAgeGroupNames,
+} from "../../utils/ageGroups";
 import {
   getListingPackageTypes,
   getPackageTypeLabel,
@@ -198,6 +202,18 @@ const Classes = () => {
     }
 
     return `${ageGroup.min_age}\u2013${ageGroup.max_age}`;
+  };
+
+  const getListingAgeDisplay = (listingAgeGroups) => {
+    const completeRange = getCompleteAgeRangeLabel(listingAgeGroups, ageGroups);
+
+    return (
+      completeRange ||
+      sortAgeGroupNames(listingAgeGroups, ageGroups)
+        .map(getListingAgeLabel)
+        .join(", ") ||
+      "All"
+    );
   };
 
   const filteredListings = useMemo(() => {
@@ -720,12 +736,9 @@ const Classes = () => {
                             <div className="class-listing-footer">
                               <span>
                                 Ages{" "}
-                                {sortAgeGroupNames(
+                                {getListingAgeDisplay(
                                   normaliseArrayValue(listing?.age_groups),
-                                  ageGroups,
-                                )
-                                  .map(getListingAgeLabel)
-                                  .join(", ") || "All"}
+                                )}
                               </span>
 
                               <strong>
