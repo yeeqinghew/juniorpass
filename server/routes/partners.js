@@ -168,6 +168,10 @@ router.post("/verify-uen", authorization, async (req, res) => {
       ],
     );
 
+    await Promise.all([
+      client.del(`/partners/${req.user}`),
+      client.del(`/partners/${req.user}?include=verification`),
+    ]);
     return res.status(200).json(updated.rows[0]);
   } catch (error) {
     if (error instanceof UenVerificationError) {
@@ -555,6 +559,11 @@ const getPartnerByPartnerId = async (partnerId) => {
         rating,
         picture,
         contact_number,
+         CASE
+           WHEN uen_verification_status = 'MATCHED' AND uen_verified_at IS NOT NULL
+           THEN true
+           ELSE false
+         END AS is_uen_verified,
         COALESCE((
           SELECT jsonb_agg(ac.name ORDER BY ac.display_order, ac.name)
           FROM partner_activity_categories pac

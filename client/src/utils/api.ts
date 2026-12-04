@@ -164,7 +164,8 @@ export const API_ENDPOINTS = {
   GET_CREDIT_PRICING: "/misc/credit-pricing",
 
   // Partners
-  GET_PARTNER: (partnerId: EndpointId | undefined) => `/partners/${partnerId}`,
+  GET_PARTNER: (partnerId: EndpointId | undefined) =>
+    `/partners/${partnerId}?include=verification`,
   PARTNER_FORM: "/partners/partner-form",
 
   // Payment

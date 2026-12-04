@@ -26,6 +26,7 @@ import {
   UserOutlined,
   ShopOutlined,
   EnvironmentOutlined,
+  SafetyCertificateFilled,
 } from "@ant-design/icons";
 import { fetchWithAuth, API_ENDPOINTS } from "../../utils/api";
 import { safeExternalHttpsUrl } from "../../utils/safeUrl";
@@ -43,6 +44,7 @@ type PartnerDetails = {
   categories?: string[];
   created_at?: string;
   picture?: string;
+  is_uen_verified?: boolean;
 };
 
 type PartnerListing = {
@@ -216,51 +218,47 @@ const Partner = () => {
             </Paragraph>
           </Card>
 
-          {/* Contact Info */}
-          <Row gutter={[24, 24]}>
-            <Col xs={24}>
-              <Card className="info-card" bordered={false}>
-                <Title level={5} className="info-card-title">
-                  <PhoneOutlined /> Contact
-                </Title>
-                <div className="info-item">
-                  <Text className="info-label">Phone</Text>
-                  <Text className="info-value">
-                    {partner?.contact_number
-                      ? `+65 ${partner.contact_number}`
-                      : "Not provided"}
-                  </Text>
+          <div className="partner-details-grid">
+            <div className="partner-detail-item">
+              <PhoneOutlined aria-hidden="true" />
+              <div>
+                <span className="partner-detail-label">Phone</span>
+                <span className="partner-detail-value">
+                  {partner?.contact_number
+                    ? `+65 ${partner.contact_number}`
+                    : "Not provided"}
+                </span>
+              </div>
+            </div>
+            <div className="partner-detail-item">
+              <UserOutlined aria-hidden="true" />
+              <div>
+                <span className="partner-detail-label">Email</span>
+                <span className="partner-detail-value">
+                  {partner?.email || "Not provided"}
+                </span>
+              </div>
+            </div>
+            {safeWebsite && (
+              <div className="partner-detail-item">
+                <GlobalOutlined aria-hidden="true" />
+                <div>
+                  <span className="partner-detail-label">Website</span>
+                  <a
+                    href={safeWebsite}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="website-link"
+                  >
+                    Visit website
+                  </a>
                 </div>
-                <div className="info-item">
-                  <Text className="info-label">Email</Text>
-                  <Text className="info-value">
-                    {partner?.email || "Not provided"}
-                  </Text>
-                </div>
-                {safeWebsite && (
-                  <div className="info-item">
-                    <Text className="info-label">Website</Text>
-                    <a
-                      href={safeWebsite}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="website-link"
-                    >
-                      <GlobalOutlined /> Visit Website
-                    </a>
-                  </div>
-                )}
-              </Card>
-            </Col>
-          </Row>
-
-          {/* Categories & Stats */}
-          <Row gutter={[24, 24]}>
-            <Col xs={24} md={12}>
-              <Card className="info-card" bordered={false}>
-                <Title level={5} className="info-card-title">
-                  <TagOutlined /> Categories
-                </Title>
+              </div>
+            )}
+            <div className="partner-detail-item">
+              <TagOutlined aria-hidden="true" />
+              <div>
+                <span className="partner-detail-label">Categories</span>
                 <div className="categories-list">
                   {partner?.categories?.map((cat, idx) => (
                     <Tag
@@ -272,20 +270,18 @@ const Partner = () => {
                     </Tag>
                   )) || <Text type="secondary">No categories</Text>}
                 </div>
-              </Card>
-            </Col>
-
-            <Col xs={24} md={12}>
-              <Card className="info-card" bordered={false}>
-                <Title level={5} className="info-card-title">
-                  <CalendarOutlined /> Partner Since
-                </Title>
-                <Text className="partner-since">
+              </div>
+            </div>
+            <div className="partner-detail-item">
+              <CalendarOutlined aria-hidden="true" />
+              <div>
+                <span className="partner-detail-label">Partner since</span>
+                <span className="partner-detail-value">
                   {formatDate(partner?.created_at)}
-                </Text>
-              </Card>
-            </Col>
-          </Row>
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       ),
     },
@@ -519,34 +515,43 @@ const Partner = () => {
           <div className="partner-header-info">
             <Title level={2} className="partner-name">
               {partner?.partner_name}
+              {partner?.is_uen_verified && (
+                <span
+                  className="partner-verified-badge"
+                  title="This business has a verified UEN"
+                >
+                  <SafetyCertificateFilled aria-hidden="true" />
+                  Verified business
+                </span>
+              )}
             </Title>
             <div className="partner-header-meta">
-              {averageRating > 0 && (
+              {averageRating > 0 ? (
                 <div className="partner-rating">
                   <Rate disabled allowHalf value={averageRating} />
                   <Text className="rating-text">
                     {averageRating} ({reviews.length} reviews)
                   </Text>
                 </div>
-              )}
+              ) : null}
               <div className="partner-stats">
                 <Tag color="blue" className="stat-tag">
                   <BookOutlined /> {listings.length} Classes
                 </Tag>
               </div>
             </div>
-            {safeWebsite && (
-              <Button
-                type="primary"
-                icon={<GlobalOutlined />}
-                href={safeWebsite}
-                target="_blank"
-                className="visit-website-btn"
-              >
-                Visit Website
-              </Button>
-            )}
           </div>
+          {safeWebsite ? (
+            <Button
+              type="primary"
+              icon={<GlobalOutlined />}
+              href={safeWebsite}
+              target="_blank"
+              className="visit-website-btn"
+            >
+              Visit Website
+            </Button>
+          ) : null}
         </div>
 
         {/* Tabs Section */}
