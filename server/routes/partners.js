@@ -22,6 +22,12 @@ const {
   normalizeExternalWebsite,
   normalizeCloudinaryImageUrl,
 } = require("../utils/contentSecurity");
+const {
+  UenVerificationError,
+  normalizeUen,
+  isValidUenFormat,
+  verifyUen,
+} = require("../services/uenVerification.service");
 
 router.use(etagMiddleware);
 
@@ -31,6 +37,8 @@ router.get("/", authorization, async (req, res) => {
     const partner = await pool.query(
       `SELECT partner_id, partner_name, email, description, website, rating,
               credit, picture, contact_number,
+              uen, uen_verification_status, uen_official_name,
+              uen_entity_type, uen_registry_status, uen_verified_at,
               COALESCE((
                 SELECT jsonb_agg(ac.name ORDER BY ac.display_order, ac.name)
                 FROM partner_activity_categories pac
@@ -131,6 +139,45 @@ router.post("/logout", authorization, async (req, res) => {
   }
 });
 
+router.post("/verify-uen", authorization, async (req, res) => {
+  try {
+    const result = await verifyUen(req.body?.uen);
+    const record = result.record;
+
+    const updated = await pool.query(
+      `UPDATE partners
+       SET uen = $1,
+           uen_verification_status = $2,
+           uen_official_name = $3,
+           uen_entity_type = $4,
+           uen_registry_status = $5,
+           uen_verified_at = NOW(),
+           uen_verification_snapshot = $6::jsonb,
+           updated_at = NOW()
+       WHERE partner_id = $7
+       RETURNING uen, uen_verification_status, uen_official_name,
+                 uen_entity_type, uen_registry_status, uen_verified_at`,
+      [
+        result.uen,
+        result.verificationStatus,
+        record?.entityName || null,
+        record?.entityType || null,
+        record?.registryStatus || null,
+        JSON.stringify(record),
+        req.user,
+      ],
+    );
+
+    return res.status(200).json(updated.rows[0]);
+  } catch (error) {
+    if (error instanceof UenVerificationError) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    console.error("ERROR in /partners/verify-uen", error.message);
+    return res.status(500).json({ error: "Unable to verify UEN" });
+  }
+});
+
 router.get("/:partnerId/outlets", authorization, async (req, res) => {
   const { partnerId } = req.params;
   if (req.user !== partnerId) {
@@ -195,7 +242,13 @@ router.patch("/:id", authorization, async (req, res) => {
       website,
       category_ids,
       outlets,
+      uen,
     } = req.body;
+
+    const normalizedUen = uen === undefined ? undefined : normalizeUen(uen);
+    if (normalizedUen && !isValidUenFormat(normalizedUen)) {
+      return res.status(400).json({ error: "Enter a valid 9 or 10 character UEN" });
+    }
 
     let normalizedWebsite = website;
     let normalizedPicture = picture;
@@ -252,10 +305,37 @@ router.patch("/:id", authorization, async (req, res) => {
           description = COALESCE($2, description),
           picture = COALESCE($3, picture),
           contact_number = COALESCE($4, contact_number),
-          website = COALESCE($5, website)
-         WHERE partner_id = $6
+          website = COALESCE($5, website),
+          uen = CASE WHEN $6::text IS NULL THEN uen ELSE NULLIF($6, '') END,
+          uen_verification_status = CASE
+            WHEN $6::text IS NULL OR $6 IS NOT DISTINCT FROM uen THEN uen_verification_status
+            ELSE NULL
+          END,
+          uen_official_name = CASE
+            WHEN $6::text IS NULL OR $6 IS NOT DISTINCT FROM uen THEN uen_official_name
+            ELSE NULL
+          END,
+          uen_entity_type = CASE
+            WHEN $6::text IS NULL OR $6 IS NOT DISTINCT FROM uen THEN uen_entity_type
+            ELSE NULL
+          END,
+          uen_registry_status = CASE
+            WHEN $6::text IS NULL OR $6 IS NOT DISTINCT FROM uen THEN uen_registry_status
+            ELSE NULL
+          END,
+          uen_verified_at = CASE
+            WHEN $6::text IS NULL OR $6 IS NOT DISTINCT FROM uen THEN uen_verified_at
+            ELSE NULL
+          END,
+          uen_verification_snapshot = CASE
+            WHEN $6::text IS NULL OR $6 IS NOT DISTINCT FROM uen THEN uen_verification_snapshot
+            ELSE NULL
+          END
+         WHERE partner_id = $7
          RETURNING partner_id, partner_name, email, description, website,
                    rating, credit, picture, contact_number,
+                   uen, uen_verification_status, uen_official_name,
+                   uen_entity_type, uen_registry_status, uen_verified_at,
                    is_profile_complete,
                    requires_password_change, created_at, updated_at`,
         [
@@ -264,6 +344,7 @@ router.patch("/:id", authorization, async (req, res) => {
           normalizedPicture,
           contact_number,
           normalizedWebsite,
+          normalizedUen,
           id,
         ],
       );
