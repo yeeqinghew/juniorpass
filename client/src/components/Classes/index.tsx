@@ -38,7 +38,7 @@ import useWindowDimensions from "../../hooks/useWindowDimensions";
 import { WEEKDAYS } from "../../constants";
 import { applyTimeToDate } from "../../utils/timeHelpers";
 import {
-  getCompleteAgeRangeLabel,
+  getContinuousAgeRangeLabel,
   sortAgeGroupDefinitions,
   sortAgeGroupNames,
 } from "../../utils/ageGroups";
@@ -205,10 +205,10 @@ const Classes = () => {
   };
 
   const getListingAgeDisplay = (listingAgeGroups) => {
-    const completeRange = getCompleteAgeRangeLabel(listingAgeGroups, ageGroups);
+    const continuousRange = getContinuousAgeRangeLabel(listingAgeGroups, ageGroups);
 
     return (
-      completeRange ||
+      continuousRange ||
       sortAgeGroupNames(listingAgeGroups, ageGroups)
         .map(getListingAgeLabel)
         .join(", ") ||
