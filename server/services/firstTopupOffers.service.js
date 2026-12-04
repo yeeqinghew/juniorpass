@@ -95,7 +95,10 @@ async function getFirstTopupEligibility(db, userId) {
          WHERE user_id = $1
            AND status = 'PENDING'
            AND created_at > NOW() - INTERVAL '15 minutes'
-       ) AS has_active_checkout`,
+       ) AS has_active_checkout,
+       COALESCE((
+         SELECT hide_first_topup_promo FROM users WHERE user_id = $1
+       ), FALSE) AS has_opted_out`,
       [userId],
     ),
   ]);
@@ -105,6 +108,9 @@ async function getFirstTopupEligibility(db, userId) {
     enabled,
     eligible: enabled && !state.has_completed_topup,
     hasActiveCheckout: state.has_active_checkout,
+    hasOptedOut: state.has_opted_out,
+    showLoginPrompt:
+      enabled && !state.has_completed_topup && !state.has_opted_out,
     offers: offers.map(serializeFirstTopupOffer),
   };
 }

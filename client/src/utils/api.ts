@@ -170,6 +170,7 @@ export const API_ENDPOINTS = {
   // Payment
   INIT_PAYMENT: "/payment/init",
   GET_TOPUP_OPTIONS: "/payment/topup-options",
+  DISMISS_TOPUP_PROMPT: "/payment/topup-prompt/dismiss",
   PAYMENT_STATUS: (referenceNumber: EndpointId) => `/payment/status/${referenceNumber}`,
   PAYMENT_VERIFY: (referenceNumber: EndpointId) => `/payment/verify/${referenceNumber}`,
 

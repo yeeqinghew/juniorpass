@@ -27,6 +27,7 @@ import ForgotPassword from "../components/ForgotPassword";
 import ResetPassword from "../components/ResetPassword";
 import Notifications from "../components/Notifications";
 import NotFound from "../components/NotFound";
+import FirstTopupPromotionPrompt from "../components/FirstTopupPromotionPrompt";
 
 const { Title, Text } = Typography;
 
@@ -160,6 +161,8 @@ const Routers = () => {
           </Space>
         </div>
       </Modal>
+
+      <FirstTopupPromotionPrompt />
 
       <Routes>
         <Route path="/" element={<HomePage />} />

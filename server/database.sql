@@ -70,6 +70,7 @@ CREATE TABLE users (
     suspended_at TIMESTAMPTZ,
     suspension_expires_at TIMESTAMPTZ,
     suspension_reason TEXT,
+    hide_first_topup_promo BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );

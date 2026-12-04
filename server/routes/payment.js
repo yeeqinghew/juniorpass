@@ -71,6 +71,24 @@ router.get(
   }),
 );
 
+router.post(
+  "/topup-prompt/dismiss",
+  authorization,
+  handlePaymentRoute(async (req, res) => {
+    const result = await pool.query(
+      `UPDATE users
+       SET hide_first_topup_promo = TRUE, updated_at = NOW()
+       WHERE user_id = $1
+       RETURNING user_id`,
+      [req.user],
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    return res.json({ dismissed: true });
+  }),
+);
+
 // Initiates one checkout at a time. The user row lock makes first-top-up
 // eligibility and checkout creation atomic across browser tabs.
 router.post(

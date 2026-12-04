@@ -48,7 +48,7 @@ test("eligibility depends on completed top-ups, not the current wallet balance",
       assert.match(sql, /status = 'COMPLETED'/);
       assert.deepEqual(parameters, ["user-1"]);
       return {
-        rows: [{ has_completed_topup: false, has_active_checkout: true }],
+        rows: [{ has_completed_topup: false, has_active_checkout: true, has_opted_out: false }],
       };
     },
   };
@@ -57,6 +57,7 @@ test("eligibility depends on completed top-ups, not the current wallet balance",
   assert.equal(result.eligible, true);
   assert.equal(result.enabled, true);
   assert.equal(result.hasActiveCheckout, true);
+  assert.equal(result.showLoginPrompt, true);
   assert.equal(result.offers.length, 2);
 });
 
@@ -72,6 +73,7 @@ test("migration enforces one active or completed first top-up offer per user", (
   assert.match(migration, /first_topup_promotion_enabled/);
   assert.match(migration, /first_topup_credits_1/);
   assert.match(migration, /first_topup_credits_2/);
+  assert.match(migration, /hide_first_topup_promo/);
 });
 
 test("a paused promotion is never returned as eligible", async () => {
@@ -85,7 +87,7 @@ test("a paused promotion is never returned as eligible", async () => {
       }
       return {
         rowCount: 1,
-        rows: [{ has_completed_topup: false, has_active_checkout: false }],
+        rows: [{ has_completed_topup: false, has_active_checkout: false, has_opted_out: false }],
       };
     },
   };
@@ -93,6 +95,25 @@ test("a paused promotion is never returned as eligible", async () => {
   const result = await getFirstTopupEligibility(db, "user-2");
   assert.equal(result.enabled, false);
   assert.equal(result.eligible, false);
+});
+
+test("an eligible user can permanently suppress the login prompt", async () => {
+  const db = {
+    async query(sql) {
+      if (sql.includes("ANY($1::text[])")) return configuredRatesDb.query();
+      if (sql.includes("platform_setting_history")) {
+        return { rowCount: 1, rows: [{ new_value: "1" }] };
+      }
+      return {
+        rows: [{ has_completed_topup: false, has_active_checkout: false, has_opted_out: true }],
+      };
+    },
+  };
+
+  const result = await getFirstTopupEligibility(db, "user-3");
+  assert.equal(result.eligible, true);
+  assert.equal(result.hasOptedOut, true);
+  assert.equal(result.showLoginPrompt, false);
 });
 
 test("configured rates override code defaults", async () => {

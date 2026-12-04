@@ -25,6 +25,7 @@ type TopupModalProps = {
   isTopUpModalOpen: boolean;
   setIsTopUpModalOpen: (isOpen: boolean) => void;
   onSuccess?: () => void | Promise<void>;
+  initialCredits?: number | null;
 };
 
 type ModalStep = "form" | "loading" | "success" | "error";
@@ -54,6 +55,7 @@ const TopupModal = ({
   isTopUpModalOpen,
   setIsTopUpModalOpen,
   onSuccess,
+  initialCredits = null,
 }: TopupModalProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [modalStep, setModalStep] = useState<ModalStep>("form");
@@ -103,6 +105,12 @@ const TopupModal = ({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (isTopUpModalOpen && initialCredits) {
+      setSelectedCredits(initialCredits);
+    }
+  }, [initialCredits, isTopUpModalOpen]);
 
   useEffect(() => {
     if (!isTopUpModalOpen) return;

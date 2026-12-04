@@ -18,7 +18,9 @@ type UserContextValue = {
   isAuthenticated: boolean;
   user: UserProfile | null;
   loading: boolean;
+  loginSequence: number;
   setAuth: (status: boolean, userData?: UserProfile | null) => void;
+  markLoginCompleted: () => void;
   setLoading: Dispatch<SetStateAction<boolean>>;
   reauthenticate: (options?: ReauthenticateOptions) => Promise<boolean>;
 };
@@ -29,10 +31,15 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loginSequence, setLoginSequence] = useState(0);
 
   const setAuth = useCallback((status: boolean, userData: UserProfile | null = null) => {
     setIsAuthenticated(status);
     setUser(userData);
+  }, []);
+
+  const markLoginCompleted = useCallback(() => {
+    setLoginSequence((current) => current + 1);
   }, []);
 
   const reauthenticate = useCallback(async ({ silent = false } = {}) => {
@@ -90,7 +97,9 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
         isAuthenticated,
         user,
         loading,
+        loginSequence,
         setAuth,
+        markLoginCompleted,
         setLoading,
         reauthenticate,
       }}

@@ -20,7 +20,7 @@ type AuthResponseBody = {
 
 const useHandleLogin = ({ from, fromState, setLoading }: UseHandleLoginOptions) => {
   const navigate = useNavigate();
-  const { reauthenticate, setAuth } = useUserContext();
+  const { reauthenticate, setAuth, markLoginCompleted } = useUserContext();
 
   const handleResponse = async (
     response: Response,
@@ -36,6 +36,8 @@ const useHandleLogin = ({ from, fromState, setLoading }: UseHandleLoginOptions) 
           toast.error("Login succeeded, but the session could not be verified.");
           return;
         }
+
+        markLoginCompleted();
 
         toast.success("Login successfully", {
           duration: 4000,
