@@ -100,8 +100,13 @@ const getEnd = (item: CalendarItem) => {
   return asLocalTime(item.rescheduled_to).add(duration, "minute");
 };
 
+const isCancelled = (item: CalendarItem) =>
+  ["cancelled", "canceled"].includes(
+    String(item.status || item.booking_status || "").trim().toLowerCase(),
+  );
+
 const getStatus = (item: CalendarItem) => {
-  if (item.status === "cancelled") return "cancelled";
+  if (isCancelled(item)) return "cancelled";
   if (item.rescheduled_to || item.status === "rescheduled") return "rescheduled";
   if (asLocalTime(getEnd(item) || getStart(item)).isBefore(dayjs())) return "past";
   return "upcoming";
@@ -146,7 +151,7 @@ const CalendarView = ({
   // Calendar is a forward-looking schedule, not booking history. Cancelled
   // occurrences remain available in the bookings list but are never calendar events.
   const displayData = (occurrences.length > 0 ? occurrences : bookings).filter(
-    (item) => item.status !== "cancelled" && item.booking_status !== "cancelled",
+    (item) => !isCancelled(item),
   );
   const makeupByOccurrence = useMemo(() => {
     const activeRequests = new Map<string | number, MakeupRequest>();

@@ -74,8 +74,11 @@ const getOccurrenceEnd = (occurrence) => {
     .toISOString();
 };
 
+const isCancelledStatus = (status) =>
+  ["cancelled", "canceled"].includes(String(status || "").trim().toLowerCase());
+
 const isCancelledOccurrence = (occurrence) =>
-  occurrence.status === "cancelled" || occurrence.booking_status === "cancelled";
+  isCancelledStatus(occurrence.status) || isCancelledStatus(occurrence.booking_status);
 
 const isMaleGender = (gender) =>
   ["m", "male", "boy"].includes(String(gender || "").trim().toLowerCase());
