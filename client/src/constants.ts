@@ -97,6 +97,7 @@ export const ROUTES = {
   PROFILE: "/profile",
   PARTNER: "/partner/:partnerId",
   CONTACT: "/partner-contact",
+  SUPPORT: "/contact-us",
   VERIFY_OTP: "/verify-otp",
   FORGOT_PASSWORD: "/forgot-password",
   RESET_PASSWORD: "/reset-password",

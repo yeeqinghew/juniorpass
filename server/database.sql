@@ -906,6 +906,33 @@ CREATE TRIGGER set_timestamp_partner_forms
     FOR EACH ROW
     EXECUTE FUNCTION trigger_set_timestamp();
 
+CREATE TABLE customer_support_requests (
+    support_request_id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    issue_type VARCHAR(40) NOT NULL CHECK (
+      issue_type IN (
+        'MISSING_CREDITS', 'PAYMENT_FAILED', 'BOOKING', 'ACCOUNT_ACCESS',
+        'CANCELLATION_REFUND', 'OTHER'
+      )
+    ),
+    payment_reference VARCHAR(120),
+    message TEXT NOT NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'OPEN' CHECK (
+      status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED')
+    ),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_customer_support_requests_status_created
+  ON customer_support_requests(status, created_at DESC);
+
+CREATE TRIGGER set_timestamp_customer_support_requests
+    BEFORE UPDATE ON customer_support_requests
+    FOR EACH ROW
+    EXECUTE FUNCTION trigger_set_timestamp();
+
 CREATE TABLE password_resets (
     reset_id SERIAL PRIMARY KEY,
     user_id UUID REFERENCES users(user_id) ON DELETE CASCADE,

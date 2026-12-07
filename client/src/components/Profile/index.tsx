@@ -4,6 +4,7 @@ import Account from "./Account";
 import Credits from "./Credits";
 import ChildrenClasses from "./ChildrenClasses";
 import Referrals from "./Referrals";
+import CustomerSupport from "../CustomerSupport";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useUserContext } from "../UserContext";
 import {
@@ -11,6 +12,7 @@ import {
   TeamOutlined,
   CreditCardOutlined,
   GiftOutlined,
+  CustomerServiceOutlined,
 } from "@ant-design/icons";
 import useWindowDimensions from "../../hooks/useWindowDimensions";
 import "./index.css";
@@ -98,6 +100,21 @@ const Profile = () => {
         </div>
       ),
     },
+    {
+      label: isMobileOrTabletPortrait ? (
+        <Tooltip title="Support">
+          <CustomerServiceOutlined />
+        </Tooltip>
+      ) : (
+        "Support"
+      ),
+      key: "support",
+      children: (
+        <div className="profile-tab-content">
+          <CustomerSupport embedded />
+        </div>
+      ),
+    },
   ];
 
   const avatarSection = (
@@ -149,12 +166,14 @@ const Profile = () => {
                   {item.key === "children-classes" && <TeamOutlined />}
                   {item.key === "credit" && <CreditCardOutlined />}
                   {item.key === "referral" && <GiftOutlined />}
+                  {item.key === "support" && <CustomerServiceOutlined />}
 
                   <span>
                     {item.key === "account" && "Account"}
                     {item.key === "children-classes" && "Children & Classes"}
                     {item.key === "credit" && "Credit"}
                     {item.key === "referral" && "Referral"}
+                    {item.key === "support" && "Support"}
                   </span>
                 </button>
               ))}
@@ -168,6 +187,7 @@ const Profile = () => {
               <Credits openTopUpOnMount={openTopUpOnMount} />
             )}
             {activeTab === "referral" && <Referrals />}
+            {activeTab === "support" && <CustomerSupport embedded />}
           </main>
         </div>
       )}

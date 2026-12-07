@@ -199,6 +199,7 @@ export const API_ENDPOINTS = {
   GET_ALL_CATEGORIES: "/categories",
   GET_ALL_AGE_GROUPS: "/misc/getAllAgeGroups",
   GET_ALL_PACKAGES: "/misc/getAllPackages",
+  CREATE_SUPPORT_REQUEST: "/misc/support-requests",
 };
 
 export default getBaseURL;

@@ -16,6 +16,7 @@ import Class from "../components/Classes/Class";
 import AuthenticatedRoute from "./AuthenticatedRoute";
 import toast from "react-hot-toast";
 import ContactUs from "../components/ContactUs";
+import CustomerSupport from "../components/CustomerSupport";
 import AboutUs from "../components/AboutUs";
 import Partner from "../components/Partner";
 import PackageTypes from "../components/PackageTypes";
@@ -175,6 +176,7 @@ const Routers = () => {
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/about-us" element={<AboutUs />} />
           <Route path="/partner-contact" element={<ContactUs />} />
+          <Route path="/contact-us" element={<CustomerSupport />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route

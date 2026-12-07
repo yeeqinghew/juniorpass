@@ -44,6 +44,7 @@ const Footer = () => {
               <Link to="/about-us">About us</Link>
               {!isProduction && <Link to="/classes">Classes</Link>}
               <Link to="/pricing">Pricing</Link>
+              <Link to="/contact-us">Contact us</Link>
             </Flex>
 
             <Flex vertical gap="large" className="site-footer-column">
@@ -115,6 +116,7 @@ const Footer = () => {
 
       {/* Center the contact and social links */}
       <Flex vertical gap="middle" className="site-footer-mobile-contact">
+        <Link to="/contact-us">Contact us</Link>
         <Space direction="horizontal" className="site-footer-centered">
           <MailOutlined />
           <Link to="mailto:admin@juniorpass.sg">admin@juniorpass.sg</Link>

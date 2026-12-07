@@ -741,7 +741,7 @@
   color: var(--primary-dark);
 }
 
-@media (max-width: 1023px) {
+@media screen and (max-width: 1335.9px) {
   .rf-loading-skeleton {
     min-height: 770px;
   }
@@ -759,7 +759,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media screen and (max-width: 767.9px) {
   .rf-loading-skeleton {
     min-height: 760px;
   }
