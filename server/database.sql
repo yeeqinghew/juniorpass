@@ -140,6 +140,7 @@ CREATE TABLE referrals (
     status VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending, completed, expired, cancelled
     completed_at TIMESTAMP,  -- When referral was completed
     rewarded_payment_request_id UUID,
+    rewarded_booking_id UUID,
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW(),
     expired_at TIMESTAMP     -- e.g. 30 days after created_at
@@ -994,6 +995,16 @@ CREATE TRIGGER set_timestamp_bookings
     BEFORE UPDATE ON bookings
     FOR EACH ROW
     EXECUTE FUNCTION trigger_set_timestamp();
+
+ALTER TABLE referrals
+    ADD CONSTRAINT referrals_rewarded_booking_fkey
+    FOREIGN KEY (rewarded_booking_id)
+    REFERENCES bookings(booking_id)
+    ON DELETE SET NULL;
+
+CREATE UNIQUE INDEX referrals_rewarded_booking_uidx
+    ON referrals(rewarded_booking_id)
+    WHERE rewarded_booking_id IS NOT NULL;
 
 -- Helpful index for overlap checks by user and date range
 CREATE INDEX idx_bookings_user_date ON bookings (user_id, start_date, end_date);

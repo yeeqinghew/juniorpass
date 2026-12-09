@@ -176,7 +176,8 @@ function getSectionQuery(section, status, search, limit, offset) {
     from: `FROM referrals r
       JOIN users referrer ON referrer.user_id = r.referrer_id
       JOIN users referee ON referee.user_id = r.referee_id
-      LEFT JOIN payment_requests pr ON pr.request_id = r.rewarded_payment_request_id
+      LEFT JOIN bookings rewarded_booking ON rewarded_booking.booking_id = r.rewarded_booking_id
+      LEFT JOIN listings rewarded_listing ON rewarded_listing.listing_id = rewarded_booking.listing_id
       LEFT JOIN LATERAL (
         SELECT COALESCE(SUM(t.used_credit), 0)::int AS reward_credits
         FROM transactions t
@@ -184,10 +185,10 @@ function getSectionQuery(section, status, search, limit, offset) {
       ) rewards ON TRUE`,
     where,
     select: `SELECT r.id, r.status, r.referrer_id, r.referee_id,
-      r.completed_at, r.rewarded_payment_request_id, r.created_at, r.updated_at,
+      r.completed_at, r.rewarded_booking_id, r.created_at, r.updated_at,
       r.expired_at, referrer.name AS referrer_name,
       referrer.email AS referrer_email, referee.name AS referee_name,
-      referee.email AS referee_email, pr.reference_number,
+      referee.email AS referee_email, rewarded_listing.listing_title,
       rewards.reward_credits`,
     order: `ORDER BY r.created_at DESC`,
     limit,

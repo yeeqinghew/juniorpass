@@ -125,7 +125,7 @@ const Referrals = () => {
     form.resetFields();
   };
 
-  const rewardAmount = referralData?.reward_amount || 50;
+  const rewardAmount = referralData?.reward_amount || 2;
   const stats = referralData?.stats || {};
   const referralLink = `${window.location.origin}/register?referral_code=${referralData?.referral_code || ""}`;
 
@@ -148,7 +148,7 @@ const Referrals = () => {
       key: "pending",
       icon: <ClockCircleOutlined />,
       value: stats.pending_referrals || 0,
-      label: "Awaiting top-up",
+      label: "Awaiting booking",
       color: "warning",
     },
     {
@@ -173,8 +173,8 @@ const Referrals = () => {
     },
     {
       icon: <ThunderboltOutlined />,
-      name: "They make a top-up",
-      desc: "The reward unlocks after their first completed payment.",
+      name: "They book a class",
+      desc: "Their first confirmed booking must become non-refundable.",
     },
     {
       icon: <GiftOutlined />,
@@ -216,8 +216,8 @@ const Referrals = () => {
                 </span>
                 <h3>Refer a friend - both earn {rewardAmount} credits</h3>
                 <p>
-                  Your friend receives {rewardAmount} credits after their first
-                  top-up, and the same reward is added to your wallet.
+                  After your friend’s first qualifying class booking becomes
+                  non-refundable, {rewardAmount} credits are added to each wallet.
                 </p>
 
                 <div className="rf-benefits">
@@ -366,7 +366,7 @@ const Referrals = () => {
                               </>
                             ) : (
                               <>
-                                <ClockCircleOutlined /> Awaiting top-up
+                                <ClockCircleOutlined /> Awaiting booking
                               </>
                             )}
                           </strong>

@@ -74,7 +74,7 @@ const Register = () => {
 
       if (response.ok && data.valid) {
         setReferralCode(code);
-        toast.success(`🎉 Using referral code: ${code}! You'll get 50 credits after your first top-up!`, {
+        toast.success(`Referral code ${code} applied. You will both receive 2 credits after your first qualifying class booking becomes non-refundable.`, {
           duration: 5000,
         });
       } else {
@@ -160,7 +160,7 @@ const Register = () => {
           {referralCode && (
             <Alert
               message="🎁 Referral Code Active!"
-              description={`You're registering with referral code ${referralCode}. You'll receive 50 bonus credits after your first top-up!`}
+              description={`You're registering with referral code ${referralCode}. You and your referrer will each receive 2 credits after your first qualifying class booking becomes non-refundable.`}
               type="success"
               showIcon
               icon={<GiftOutlined />}

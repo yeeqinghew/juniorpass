@@ -143,9 +143,20 @@ if (shouldRunClassReminders(process.env)) {
   });
 }
 
+const {
+  shouldRunReferralRewards,
+  startReferralRewardScheduler,
+} = require("./services/referralRewards.service");
+let stopReferralRewardScheduler = () => {};
+
+if (shouldRunReferralRewards(process.env)) {
+  stopReferralRewardScheduler = startReferralRewardScheduler({ env: process.env });
+}
+
 // Properly handle shutdown
 const shutdown = () => {
   stopClassReminderScheduler();
+  stopReferralRewardScheduler();
   server.close(() => {
     console.log("HTTP server closed.");
     client.quit(() => {

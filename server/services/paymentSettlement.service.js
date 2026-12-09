@@ -2,8 +2,6 @@ const pool = require("../db");
 const { recordAuditEvent } = require("./auditLog.service");
 const { AUTH_ROLES } = require("../constants/auth");
 
-const REFERRAL_REWARD_CREDITS = 50;
-
 class PaymentSettlementError extends Error {
   constructor(code, message) {
     super(message);
@@ -41,36 +39,6 @@ async function lockUsers(client, userIds) {
   }
 }
 
-async function insertReferralNotifications(client, referral) {
-  await client.query(
-    `INSERT INTO notifications
-       (recipient_type, recipient_id, type, title, message, data)
-     VALUES
-       ($1, $2, 'referral_completed', 'Referral Bonus Earned!',
-        'Your friend completed their first top-up. You earned ' || $3 || ' credits!',
-        jsonb_build_object(
-          'reward_credits', $3,
-          'referral_id', $4,
-          'payment_request_id', $5
-        )),
-       ($1, $6, 'referral_bonus', 'Welcome Bonus!',
-        'Thanks for joining! You earned ' || $3 || ' welcome credits!',
-        jsonb_build_object(
-          'reward_credits', $3,
-          'referral_id', $4,
-          'payment_request_id', $5
-        ))`,
-    [
-      AUTH_ROLES.USER,
-      referral.referrer_id,
-      REFERRAL_REWARD_CREDITS,
-      referral.id,
-      referral.payment_request_id,
-      referral.referee_id,
-    ],
-  );
-}
-
 async function insertPaymentCompletedNotification(client, payment) {
   await client.query(
     `INSERT INTO notifications
@@ -93,89 +61,6 @@ async function insertPaymentCompletedNotification(client, payment) {
   );
 }
 
-async function awardLockedReferral(client, referral, paymentRequestId) {
-  if (referral.referrer_id === referral.referee_id) {
-    await client.query(
-      `UPDATE referrals
-       SET status = 'cancelled', updated_at = NOW()
-       WHERE id = $1 AND status = 'pending'`,
-      [referral.id],
-    );
-    return false;
-  }
-
-  const completion = await client.query(
-    `UPDATE referrals
-     SET status = 'completed',
-         completed_at = NOW(),
-         rewarded_payment_request_id = $2,
-         updated_at = NOW()
-     WHERE id = $1 AND status = 'pending'
-     RETURNING id`,
-    [referral.id, paymentRequestId],
-  );
-
-  if (completion.rowCount === 0) return false;
-
-  const rewardedWallets = await client.query(
-    `UPDATE users
-     SET credit = CASE
-           WHEN credit_expires_at IS NOT NULL AND credit_expires_at <= NOW()
-             THEN $1
-           ELSE COALESCE(credit, 0) + $1
-         END,
-         credit_expires_at = CASE
-           WHEN credit_expires_at IS NULL OR credit_expires_at <= NOW()
-             THEN NOW() + INTERVAL '90 days'
-           ELSE credit_expires_at
-         END
-     WHERE user_id = ANY($2::uuid[])
-     RETURNING user_id, credit`,
-    [
-      REFERRAL_REWARD_CREDITS,
-      [referral.referrer_id, referral.referee_id],
-    ],
-  );
-
-  await client.query(
-    `INSERT INTO transactions
-       (parent_id, child_id, listing_id, used_credit, transaction_type, referral_id)
-     VALUES
-       ($1, NULL, NULL, $3, 'CREDIT', $4),
-       ($2, NULL, NULL, $3, 'CREDIT', $4)`,
-    [
-      referral.referrer_id,
-      referral.referee_id,
-      REFERRAL_REWARD_CREDITS,
-      referral.id,
-    ],
-  );
-
-  await insertReferralNotifications(client, {
-    ...referral,
-    payment_request_id: paymentRequestId,
-  });
-
-  for (const wallet of rewardedWallets.rows) {
-    const afterCredit = Number(wallet.credit);
-    await recordAuditEvent(client, {
-      actorType: "system",
-      action: "REFERRAL_CREDITS_AWARDED",
-      entityType: "credit",
-      entityId: wallet.user_id,
-      before: { balance: afterCredit - REFERRAL_REWARD_CREDITS },
-      after: { balance: afterCredit },
-      metadata: {
-        referral_id: referral.id,
-        payment_request_id: paymentRequestId,
-        credit_delta: REFERRAL_REWARD_CREDITS,
-      },
-    });
-  }
-
-  return true;
-}
-
 async function settleCompletedPayment({
   dbPool = pool,
   referenceNumber,
@@ -193,7 +78,7 @@ async function settleCompletedPayment({
     // fallback verifier therefore serialize on one idempotency record.
     const paymentResult = await client.query(
       `SELECT request_id, user_id, amount, credits, reference_number,
-              hitpay_payment_id, status, webhook_received, settled_at,
+              hitpay_payment_id, topup_offer_code, status, webhook_received, settled_at,
               created_at
        FROM payment_requests
        WHERE reference_number = $1
@@ -247,43 +132,7 @@ async function settleCompletedPayment({
       };
     }
 
-    const previousPaymentResult = await client.query(
-      `SELECT EXISTS (
-         SELECT 1
-         FROM payment_requests
-         WHERE user_id = $1
-           AND request_id <> $2
-           AND status = 'COMPLETED'
-       ) AS has_previous_completed_payment`,
-      [payment.user_id, payment.request_id],
-    );
-    const isFirstCompletedPayment =
-      !previousPaymentResult.rows[0].has_previous_completed_payment;
-
-    // Lock a pending referral before wallet rows. All referral completion
-    // paths use payment -> referral -> users ordering to prevent deadlocks.
-    let referral = null;
-    if (isFirstCompletedPayment) {
-      const referralResult = await client.query(
-        `SELECT id, referrer_id, referee_id, status
-         FROM referrals
-         WHERE referee_id = $1
-           AND status = 'pending'
-           AND created_at <= $2
-         ORDER BY id
-         LIMIT 1
-         FOR UPDATE`,
-        [payment.user_id, payment.created_at],
-      );
-      referral = referralResult.rows[0] || null;
-    }
-
-    await lockUsers(
-      client,
-      referral
-        ? [payment.user_id, referral.referrer_id]
-        : [payment.user_id],
-    );
+    await lockUsers(client, [payment.user_id]);
 
     await client.query(
       `UPDATE payment_requests
@@ -333,6 +182,7 @@ async function settleCompletedPayment({
       metadata: {
         payment_request_id: payment.request_id,
         credit_delta: Number(payment.credits),
+        topup_offer_code: payment.topup_offer_code,
         source,
       },
     });
@@ -341,17 +191,13 @@ async function settleCompletedPayment({
     // update, so settlement retries cannot create duplicate success messages.
     await insertPaymentCompletedNotification(client, payment);
 
-    const referralRewarded = referral
-      ? await awardLockedReferral(client, referral, payment.request_id)
-      : false;
-
     await client.query("COMMIT");
     return {
       completed: true,
       alreadyCompleted: false,
       paymentRequestId: payment.request_id,
       walletCredit,
-      referralRewarded,
+      referralRewarded: false,
     };
   } catch (error) {
     try {
@@ -365,100 +211,8 @@ async function settleCompletedPayment({
   }
 }
 
-async function reconcileReferralReward({ dbPool = pool, referralId }) {
-  const client = await dbPool.connect();
-
-  try {
-    await client.query("BEGIN");
-
-    // Read only to discover the referee. The payment lock is still acquired
-    // before the referral lock, matching normal settlement lock order.
-    const referralLookup = await client.query(
-      `SELECT id, referee_id, created_at
-       FROM referrals
-       WHERE id = $1`,
-      [referralId],
-    );
-    if (referralLookup.rowCount === 0) {
-      throw new PaymentSettlementError("REFERRAL_NOT_FOUND", "Referral not found");
-    }
-
-    const paymentResult = await client.query(
-      `SELECT request_id
-       FROM payment_requests
-       WHERE user_id = $1
-         AND status = 'COMPLETED'
-         AND created_at >= $2
-       ORDER BY created_at, request_id
-       LIMIT 1
-       FOR UPDATE`,
-      [
-        referralLookup.rows[0].referee_id,
-        referralLookup.rows[0].created_at,
-      ],
-    );
-    if (paymentResult.rowCount === 0) {
-      throw new PaymentSettlementError(
-        "NO_COMPLETED_PAYMENT",
-        "Referral cannot be rewarded before the referee completes a payment",
-      );
-    }
-
-    const referralResult = await client.query(
-      `SELECT id, referrer_id, referee_id, status,
-              rewarded_payment_request_id
-       FROM referrals
-       WHERE id = $1
-       FOR UPDATE`,
-      [referralId],
-    );
-    const referral = referralResult.rows[0];
-
-    if (referral.status === "completed") {
-      await client.query("COMMIT");
-      return {
-        completed: true,
-        alreadyCompleted: true,
-        referralRewarded: false,
-      };
-    }
-    if (referral.status !== "pending") {
-      throw new PaymentSettlementError(
-        "REFERRAL_NOT_PENDING",
-        `Referral is ${referral.status}`,
-      );
-    }
-
-    await lockUsers(client, [referral.referrer_id, referral.referee_id]);
-    const referralRewarded = await awardLockedReferral(
-      client,
-      referral,
-      paymentResult.rows[0].request_id,
-    );
-
-    await client.query("COMMIT");
-    return {
-      completed: referralRewarded,
-      alreadyCompleted: false,
-      referralRewarded,
-      rewardCredits: referralRewarded ? REFERRAL_REWARD_CREDITS : 0,
-    };
-  } catch (error) {
-    try {
-      await client.query("ROLLBACK");
-    } catch (rollbackError) {
-      console.error("Referral reconciliation rollback failed:", rollbackError.message);
-    }
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
 module.exports = {
-  REFERRAL_REWARD_CREDITS,
   PaymentSettlementError,
   amountsMatch,
   settleCompletedPayment,
-  reconcileReferralReward,
 };

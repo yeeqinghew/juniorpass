@@ -12,9 +12,9 @@ const sendEmail = require("../utils/emailSender");
 const { generateReferralCode } = require("../utils/referralGenerator");
 const {
   REFERRAL_REWARD_CREDITS,
-  PaymentSettlementError,
-  reconcileReferralReward,
-} = require("../services/paymentSettlement.service");
+  ReferralRewardError,
+  awardReferralForQualifyingBooking,
+} = require("../services/referralRewards.service");
 
 // Get user's referral info
 router.get("/my-referral", authorization, async (req, res) => {
@@ -73,6 +73,7 @@ router.get("/my-referral", authorization, async (req, res) => {
     res.status(200).json({
       referral_code: referralCode,
       stats: stats.rows[0],
+      reward_amount: REFERRAL_REWARD_CREDITS,
       // recent_referrals: referrals.rows,
       // reward_amount: REFERRAL_REWARD_CREDITS,
     });
@@ -155,7 +156,7 @@ router.post("/create", authorization, async (req, res) => {
   }
 });
 
-// Complete referral (when referee tops up for first time)
+// Manually reconcile a referral against the referee's qualifying booking.
 router.put(
   "/complete/:referralId",
   adminAuthorization,
@@ -163,7 +164,7 @@ router.put(
   async (req, res) => {
   try {
     const { referralId } = req.params;
-    const result = await reconcileReferralReward({ referralId });
+    const result = await awardReferralForQualifyingBooking({ referralId });
 
     res.status(200).json({
       message: result.alreadyCompleted
@@ -174,7 +175,7 @@ router.put(
     });
   } catch (error) {
     console.error("Error completing referral:", error.message);
-    if (error instanceof PaymentSettlementError) {
+    if (error instanceof ReferralRewardError) {
       const status = error.code === "REFERRAL_NOT_FOUND" ? 404 : 409;
       return res.status(status).json({ error: error.message });
     }
@@ -216,14 +217,14 @@ router.post("/share-email", authorization, async (req, res) => {
     // Send email
     const emailContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #333;">Join juniorPASS!</h2>
+        <h2 style="color: #333;">Join Junior Pass!</h2>
         <p>Hi ${recipient_name},</p>
-        <p>${senderName} thinks you should check out juniorPASS - a platform for booking enrichment classes for kids in Singapore!</p>
+        <p>${senderName} thinks you should check out Junior Pass - a platform for booking enrichment classes for kids in Singapore!</p>
         
         <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
           <p style="margin: 0 0 10px 0;"><strong>Special Offer:</strong></p>
-          <p style="margin: 0 0 15px 0;">Use referral code <strong>${referralCode}</strong> or <a href="${referralLink}">click here</a> to sign up and get <strong>50 free credits</strong> for your first booking!</p>
-          <p style="margin: 0; color: #666; font-size: 14px;">Plus, ${senderName} will also get 50 credits as a thank you!</p>
+          <p style="margin: 0 0 15px 0;">Use referral code <strong>${referralCode}</strong> or <a href="${referralLink}">click here</a> to sign up. After your first qualifying class booking becomes non-refundable, you will both receive <strong>2 credits</strong>.</p>
+          <p style="margin: 0; color: #666; font-size: 14px;">Cancelled or refunded bookings do not qualify.</p>
         </div>
 
         <p><a href="${referralLink}" style="display: inline-block; background-color: #1890ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px;">Sign Up Now</a></p>
@@ -236,7 +237,7 @@ router.post("/share-email", authorization, async (req, res) => {
 
     await sendEmail(
       email,
-      `${senderName} invited you to join juniorPASS!`,
+      `${senderName} invited you to join Junior Pass!`,
       emailContent,
     );
 
