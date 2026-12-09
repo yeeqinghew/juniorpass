@@ -133,7 +133,7 @@
   border-top: 1px solid var(--border-light);
 }
 
-@media (max-width: 560px) {
+@media (max-width: 767.9px) {
   .first-topup-prompt__hero {
     padding: 28px 20px 20px;
   }

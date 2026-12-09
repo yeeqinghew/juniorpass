@@ -343,7 +343,7 @@
 }
 
 /* Responsive Design */
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 767.9px) {
   .buynow-packages-modal .ant-modal-body {
     padding: var(--spacing-md);
     max-height: 80vh;
@@ -388,7 +388,7 @@
   }
 }
 
-@media screen and (max-width: 480px) {
+@media screen and (max-width: 767.9px) {
   .package-header {
     flex-direction: column;
     align-items: flex-start;

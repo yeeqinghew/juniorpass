@@ -33,6 +33,7 @@ import {
 import InfoCard from "../../utils/InfoCard";
 import "./index.css";
 import useWindowDimensions from "../../hooks/useWindowDimensions";
+import { VIEWPORT_BREAKPOINTS } from "../../constants/breakpoints";
 import logo from "../../images/logopngResize.png";
 import homepageVideo from "../../videos/homepage.mp4";
 import heroPoster from "../../images/juniorPASS.png";
@@ -415,8 +416,9 @@ function HomePage() {
                   arrows: true,
                   autoplay: true,
                   interval: 3000,
+                  // Splide requires responsive behavior in its JavaScript options.
                   breakpoints: {
-                    1200: {
+                    [VIEWPORT_BREAKPOINTS.tabletLandscapeMax]: {
                       perPage: 3,
                       gap: "20px",
                     },

@@ -11,6 +11,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "../../../utils/dayjs";
 import { parseClassScheduleTime } from "../../../utils/classScheduleTime";
+import { VIEWPORT_MEDIA_QUERIES } from "../../../constants/breakpoints";
 import boy from "../../../images/profile/boys/boy0.png";
 import girl from "../../../images/profile/girls/girl0.png";
 import "./CalendarView.css";
@@ -124,6 +125,12 @@ const getMakeupPolicy = (item: CalendarItem): MakeupPolicy => {
   return policy ?? {};
 };
 
+const isCompactCalendarViewport = () =>
+  [
+    VIEWPORT_MEDIA_QUERIES.mobile,
+    VIEWPORT_MEDIA_QUERIES.tabletPortrait,
+  ].some((query) => window.matchMedia(query).matches);
+
 const CalendarView = ({
   bookings = [],
   occurrences = [],
@@ -135,17 +142,24 @@ const CalendarView = ({
   const [calendarValue, setCalendarValue] = useState(dayjs());
   const [nextClassIndex, setNextClassIndex] = useState(0);
   const [isMobileAgendaOpen, setIsMobileAgendaOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 1024);
+  const [isMobile, setIsMobile] = useState(isCompactCalendarViewport);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 1024px)");
-    const updateLayout = (event: MediaQueryListEvent) => {
-      setIsMobile(event.matches);
-      if (!event.matches) setIsMobileAgendaOpen(false);
+    const mediaQueries = [
+      window.matchMedia(VIEWPORT_MEDIA_QUERIES.mobile),
+      window.matchMedia(VIEWPORT_MEDIA_QUERIES.tabletPortrait),
+    ];
+    const updateLayout = () => {
+      const isCompact = mediaQueries.some((query) => query.matches);
+      setIsMobile(isCompact);
+      if (!isCompact) setIsMobileAgendaOpen(false);
     };
 
-    mediaQuery.addEventListener("change", updateLayout);
-    return () => mediaQuery.removeEventListener("change", updateLayout);
+    mediaQueries.forEach((query) => query.addEventListener("change", updateLayout));
+    return () =>
+      mediaQueries.forEach((query) =>
+        query.removeEventListener("change", updateLayout),
+      );
   }, []);
 
   // Calendar is a forward-looking schedule, not booking history. Cancelled

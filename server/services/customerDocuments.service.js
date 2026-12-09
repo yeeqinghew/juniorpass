@@ -139,7 +139,7 @@ async function getPaymentReceipt({
   userId = null,
 }) {
   const result = await db.query(
-    `SELECT pr.request_id, pr.user_id, pr.amount, pr.credits,
+    `SELECT pr.request_id, pr.user_id, pr.amount, pr.credits, pr.topup_offer_code,
             pr.reference_number, pr.hitpay_payment_id, pr.status,
             pr.settled_at, pr.created_at, pr.receipt_email_sent_at,
             u.name AS customer_name, u.email AS customer_email
@@ -165,6 +165,7 @@ async function getPaymentReceipt({
     amount: Number(row.amount),
     currency: "SGD",
     credits_purchased: Number(row.credits),
+    topup_offer_code: row.topup_offer_code,
     payment_reference: row.reference_number,
     payment_provider: "HitPay",
     provider_payment_id: row.hitpay_payment_id,

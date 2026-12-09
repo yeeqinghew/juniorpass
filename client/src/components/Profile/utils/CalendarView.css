@@ -349,7 +349,7 @@
 .jp-makeup-tag.is-rejected,
 .jp-makeup-tag.is-withdrawn { color: var(--text-secondary); background: var(--color-neutral-muted-bg); }
 
-@media (max-width: 1100px) {
+@media (max-width: 1335.9px) {
   .jp-calendar-layout { grid-template-columns: 1fr; }
   .jp-agenda-card { position: static; }
   .jp-agenda-list { max-height: none; }
@@ -389,7 +389,7 @@
   }
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1023.9px) {
   .jp-calendar-layout { margin-top: 10px; }
 
   .jp-mobile-week-card {

@@ -186,7 +186,7 @@
 }
 
 /* Tablet Landscape & iPad Pro: 1024px - 1335px */
-@media screen and (min-width: 1024px) and (max-width: 1335px) {
+@media screen and (min-width: 1024px) and (max-width: 1335.9px) {
   .info-card {
     min-height: 240px;
     padding: var(--spacing-lg) var(--spacing-md);

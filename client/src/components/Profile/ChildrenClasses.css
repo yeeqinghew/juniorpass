@@ -833,7 +833,7 @@
 .cc-modal-heading p { margin: 0; color: var(--text-secondary); }
 .cc-full-width-control { width: 100%; }
 
-@media (max-width: 640px) {
+@media (max-width: 767.9px) {
   .cc-makeup-item { align-items: stretch; flex-direction: column; }
   .cc-makeup-actions .ant-btn { flex: 1; }
 }
@@ -1175,7 +1175,7 @@
   border-radius: var(--radius-md);
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1023.9px) {
   .cc-hero {
     grid-template-columns: 1fr;
   }
@@ -1185,7 +1185,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.9px) {
   .cc-page-header {
     align-items: stretch;
     flex-direction: column;
@@ -1426,7 +1426,7 @@
   }
 }
 
-@media (max-width: 430px) {
+@media (max-width: 767.9px) {
   .cc-panel-header {
     align-items: flex-start;
   }
@@ -1452,7 +1452,7 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 767.9px) {
   .cc-child-profile-modal {
     width: calc(100vw - 24px) !important;
   }

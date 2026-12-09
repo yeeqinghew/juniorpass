@@ -236,7 +236,7 @@
   --z-popover: 1060;
   --z-tooltip: 1070;
 
-  /* ===== Breakpoints (for reference in JS) ===== */
+  /* ===== Canonical viewport breakpoints (mirrored in constants/breakpoints.ts) ===== */
   --breakpoint-mobile: 768px;
   --breakpoint-tablet-portrait: 1024px;
   --breakpoint-tablet-landscape: 1336px;

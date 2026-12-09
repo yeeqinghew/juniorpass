@@ -995,7 +995,7 @@
   }
 }
 
-@media screen and (max-width: 420px) {
+@media screen and (max-width: 767.9px) {
   .topup-modal-header,
   .topup-modal-body,
   .topup-modal-footer {

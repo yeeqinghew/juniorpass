@@ -628,7 +628,7 @@
     }
 }
 
-@media screen and (min-width: 768px) and (max-width: 1023px) {
+@media screen and (min-width: 768px) and (max-width: 1023.9px) {
     .contact-page {
         padding: var(--spacing-xl) var(--spacing-lg);
     }

@@ -34,7 +34,7 @@
   margin-top: 0;
 }
 
-@media (max-width: 30rem) {
+@media (max-width: 767.9px) {
   .not-found-code {
     font-size: 8.5rem;
   }

@@ -301,7 +301,7 @@
 /* ════════════════════════════════════════
    RESPONSIVE
 ════════════════════════════════════════ */
-@media screen and (max-width: 480px) {
+@media screen and (max-width: 767.9px) {
     .nf-card {
         padding: var(--spacing-2xl) var(--spacing-lg);
     }

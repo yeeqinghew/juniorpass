@@ -386,7 +386,7 @@
 }
 
 /* Tablet landscape */
-@media screen and (max-width: 1199px) {
+@media screen and (max-width: 1335.9px) {
     .classes {
         padding: 24px;
     }
@@ -453,7 +453,7 @@
 }
 
 /* Mobile */
-@media screen and (max-width: 479.9px) {
+@media screen and (max-width: 767.9px) {
     .classes {
         padding: 16px 12px 24px;
     }
