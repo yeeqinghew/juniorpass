@@ -44,6 +44,9 @@
     display: flex;
     justify-content: center;
     align-items: flex-start;
+    width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
 }
 
 /* Desktop menu styling */
@@ -141,6 +144,7 @@
     .layout-content {
         padding: 90px 16px 16px 16px;
         width: 100%;
+        box-sizing: border-box;
     }
 }
 
@@ -162,6 +166,7 @@
 
     .layout-content {
         padding: 100px 24px 24px 24px;
+        box-sizing: border-box;
     }
 }
 
@@ -183,6 +188,7 @@
 
     .layout-content {
         padding: 120px 48px 32px 48px;
+        box-sizing: border-box;
     }
 }
 
@@ -204,5 +210,6 @@
 
     .layout-content {
         padding: 130px 150px 48px 150px;
+        box-sizing: border-box;
     }
 }
