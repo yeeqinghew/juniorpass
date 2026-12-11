@@ -232,7 +232,7 @@ router.post("", authorization, async (req, res) => {
         description,
         age_groups,
         rating,
-        normalizedImages,
+        images,
         active,
         cancellation_notice_hours,
         refund_before_deadline_percent,
