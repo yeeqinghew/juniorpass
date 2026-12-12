@@ -274,6 +274,7 @@ html {
     align-items: center;
     flex-direction: column;
     overflow: hidden;
+    background: #1a1a2e;
 }
 
 .video-src {
@@ -282,7 +283,12 @@ html {
     object-fit: cover;
     z-index: 1;
     filter: brightness(0.8) contrast(1.1);
+    opacity: 0;
     transition: all var(--transition-slow);
+}
+
+.video-src--ready {
+    opacity: 1;
 }
 
 .title {

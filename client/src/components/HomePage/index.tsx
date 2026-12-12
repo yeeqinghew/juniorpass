@@ -36,7 +36,6 @@ import useWindowDimensions from "../../hooks/useWindowDimensions";
 import { VIEWPORT_BREAKPOINTS } from "../../constants/breakpoints";
 import logo from "../../images/logopngResize.png";
 import homepageVideo from "../../videos/homepage.mp4";
-import heroPoster from "../../images/juniorPASS.png";
 import { BRAND_PRIMARY, BRAND_BG } from "../../theme";
 
 const { Header, Content } = Layout;
@@ -49,6 +48,7 @@ function HomePage() {
   const { isMobile } = useWindowDimensions();
   const [scrolled, setScrolled] = useState(false);
   const [videoPaused, setVideoPaused] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const handleMouseEnter = (index: number): void => {
@@ -316,8 +316,8 @@ function HomePage() {
                 loop
                 playsInline
                 preload="auto"
-                className="video-src"
-                poster={heroPoster}
+                className={`video-src ${videoReady ? "video-src--ready" : ""}`}
+                onLoadedData={() => setVideoReady(true)}
                 aria-hidden="true"
               >
                 <source src={homepageVideo} type="video/mp4" />
