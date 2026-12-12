@@ -1,4 +1,5 @@
 const express = require("express");
+const rateLimit = require("express-rate-limit");
 const router = express.Router();
 const pool = require("../db");
 const { AUTH_ROLES } = require("../constants/auth");
@@ -18,6 +19,24 @@ const {
   ReferralRewardError,
   awardReferralForQualifyingBooking,
 } = require("../services/referralRewards.service");
+
+const REFERRAL_EMAIL_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+const referralEmailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user,
+  handler: (_req, res) =>
+    res.status(429).json({
+      error: "Too many email requests. Please try again later.",
+    }),
+});
+
+const normalizeRecipientEmail = (value) => String(value || "").trim().toLowerCase();
+const normalizeRecipientName = (value) => String(value || "").trim();
+const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 // Get user's referral info
 router.get("/my-referral", authorization, async (req, res) => {
@@ -188,13 +207,15 @@ router.put(
 );
 
 // Share referral link via email
-router.post("/share-email", authorization, async (req, res) => {
+router.post("/share-email", authorization, referralEmailLimiter, async (req, res) => {
+  let invitationId = null;
   try {
     const userId = req.user;
-    const { email, recipient_name } = req.body;
+    const email = normalizeRecipientEmail(req.body?.email);
+    const recipientName = normalizeRecipientName(req.body?.recipient_name);
 
-    if (!email || !recipient_name) {
-      return res.status(400).json({ error: "Missing email or recipient_name" });
+    if (!email || !recipientName || !isValidEmail(email)) {
+      return res.status(400).json({ error: "Enter a valid recipient name and email" });
     }
 
     // Get referral code
@@ -215,20 +236,82 @@ router.post("/share-email", authorization, async (req, res) => {
       "SELECT name FROM users WHERE user_id = $1",
       [userId],
     );
-    const senderName = userResult.rows[0].name;
+    const senderName = userResult.rows[0]?.name;
+    if (!senderName) {
+      return res.status(404).json({ error: "Account not found" });
+    }
+
+    const db = await pool.connect();
+    try {
+      await db.query("BEGIN");
+      await db.query(
+        "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))",
+        [String(userId), email],
+      );
+
+      const recentInvite = await db.query(
+        `SELECT sent_at
+         FROM referral_email_invitations
+         WHERE sender_id = $1
+           AND recipient_email = $2
+           AND status IN ('pending', 'sent')
+           AND sent_at > NOW() - INTERVAL '24 hours'
+         ORDER BY sent_at DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [userId, email],
+      );
+
+      if (recentInvite.rowCount > 0) {
+        await db.query("ROLLBACK");
+        return res.status(429).json({
+          error: "An invitation was sent recently. Please try again later.",
+          retry_after_seconds: Math.max(
+            1,
+            Math.ceil(
+              (REFERRAL_EMAIL_COOLDOWN_MS -
+                (Date.now() - new Date(recentInvite.rows[0].sent_at).getTime())) /
+                1000,
+            ),
+          ),
+        });
+      }
+
+      const inserted = await db.query(
+        `INSERT INTO referral_email_invitations
+           (sender_id, recipient_email, recipient_name, referral_code, status)
+         VALUES ($1, $2, $3, $4, 'pending')
+         RETURNING referral_email_invitation_id`,
+        [userId, email, recipientName.slice(0, 120), referralCode],
+      );
+      invitationId = inserted.rows[0].referral_email_invitation_id;
+      await db.query("COMMIT");
+    } catch (error) {
+      await db.query("ROLLBACK");
+      throw error;
+    } finally {
+      db.release();
+    }
 
     // Send email
     const emailContent = referralInvitationEmail({
-      recipientName: recipient_name,
+      recipientName,
       senderName,
       referralCode,
       referralLink,
     });
 
-    await sendEmail(
+    const emailResult = await sendEmail(
       email,
       `${senderName} invited you to join Junior Pass!`,
       emailContent,
+    );
+
+    await pool.query(
+      `UPDATE referral_email_invitations
+       SET status = 'sent', provider_message_id = $2, updated_at = NOW()
+       WHERE referral_email_invitation_id = $1`,
+      [invitationId, emailResult?.id || null],
     );
 
     res.status(200).json({
@@ -236,6 +319,18 @@ router.post("/share-email", authorization, async (req, res) => {
       referral_code: referralCode,
     });
   } catch (error) {
+    if (invitationId) {
+      await pool.query(
+        `UPDATE referral_email_invitations
+         SET status = 'failed',
+             failure_reason = $2,
+             updated_at = NOW()
+         WHERE referral_email_invitation_id = $1`,
+        [invitationId, String(error.message || "Email delivery failed").slice(0, 500)],
+      ).catch((auditError) =>
+        console.error("Unable to record referral email failure:", auditError.message),
+      );
+    }
     console.error("Error sharing referral:", error.message);
     res.status(500).json({ error: error.message });
   }

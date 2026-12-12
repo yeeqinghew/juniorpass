@@ -25,6 +25,7 @@ DROP TABLE IF EXISTS passwordResets CASCADE;
 DROP TABLE IF EXISTS otpRequests CASCADE;
 DROP TABLE IF EXISTS bookings CASCADE;
 DROP TABLE IF EXISTS notifications CASCADE;
+DROP TABLE IF EXISTS referral_email_invitations CASCADE;
 DROP TABLE IF EXISTS referral_codes CASCADE;
 DROP TABLE IF EXISTS referrals CASCADE;
 
@@ -132,6 +133,24 @@ CREATE TABLE referral_codes (
 
 -- speeds up fetching a user's referral code by user_id
 CREATE INDEX idx_referral_codes_user on referral_codes(user_id);
+
+CREATE TABLE referral_email_invitations (
+    referral_email_invitation_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    sender_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    recipient_email VARCHAR(254) NOT NULL,
+    recipient_name VARCHAR(120) NOT NULL,
+    referral_code VARCHAR(10) NOT NULL REFERENCES referral_codes(code) ON DELETE RESTRICT,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'sent', 'failed')),
+    provider_message_id VARCHAR(255),
+    failure_reason VARCHAR(500),
+    sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (recipient_email = LOWER(TRIM(recipient_email)))
+);
+
+CREATE INDEX referral_email_invitations_sender_recipient_sent_idx
+    ON referral_email_invitations(sender_id, recipient_email, sent_at DESC);
 
 CREATE TABLE referrals (
     id SERIAL PRIMARY KEY,
