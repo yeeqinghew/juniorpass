@@ -196,6 +196,7 @@ const VerifyOTP = () => {
         phoneNumber: encodedPhoneNumber,
         email,
         password: encryptedPassword,
+        referral_code,
       };
 
       const registerResponse = await fetchWithAuth(API_ENDPOINTS.REGISTER, {
@@ -208,38 +209,6 @@ const VerifyOTP = () => {
       if (!registerResponse.ok || !registerRes.authenticated) {
         toast.error(registerRes.message || "Failed to register user.");
         return;
-      }
-
-      const newUserId = registerRes.user_id;
-
-      // If there was a referral code, create the referral record
-      if (referral_code) {
-        try {
-          // Validate the code again to get referrer_id
-          const referralValidation = await fetchWithAuth(
-            API_ENDPOINTS.REGISTER_WITH_CODE,
-            {
-              method: "POST",
-              body: JSON.stringify({ referral_code }),
-            },
-          );
-
-          const validationData = await referralValidation.json();
-
-          if (referralValidation.ok && validationData.valid) {
-            // Create the referral record
-            await fetchWithAuth(API_ENDPOINTS.CREATE_REFERRAL, {
-              method: "POST",
-              body: JSON.stringify({
-                referrer_id: validationData.referrer_id,
-                referee_id: newUserId,
-              }),
-            });
-          }
-        } catch (referralError) {
-          console.error("Error creating referral:", referralError);
-          // Don't block registration if referral fails
-        }
       }
 
       clearOtpState();

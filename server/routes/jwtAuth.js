@@ -79,7 +79,7 @@ router.get("/", authorization, async (req, res) => {
 });
 
 router.post("/register", registerLimiter, validInfo, async (req, res) => {
-  const { name, phoneNumber, email, password } = req.body;
+  const { name, phoneNumber, email, password, referral_code: referralCodeInput } = req.body;
   if (!isStrongPassword(password)) {
     return res
       .status(400)
@@ -87,6 +87,19 @@ router.post("/register", registerLimiter, validInfo, async (req, res) => {
   }
 
   try {
+    const referralCodeInputNormalized = String(referralCodeInput || "").trim().toUpperCase();
+    let referrerId = null;
+    if (referralCodeInputNormalized) {
+      const referrer = await pool.query(
+        "SELECT user_id FROM referral_codes WHERE code = $1",
+        [referralCodeInputNormalized],
+      );
+      if (referrer.rowCount === 0) {
+        return res.status(400).json({ message: "Invalid referral code" });
+      }
+      referrerId = referrer.rows[0].user_id;
+    }
+
     // check if user exists
     const user = await pool.query("SELECT * FROM users WHERE email = $1", [
       email,
@@ -134,6 +147,16 @@ router.post("/register", registerLimiter, validInfo, async (req, res) => {
 
     // generate referral code for new user
     const referralCode = await generateReferralCode(newUser.rows[0].user_id);
+
+    if (referrerId) {
+      await pool.query(
+        `INSERT INTO referrals (referrer_id, referee_id, status)
+         VALUES ($1, $2, 'pending')
+         ON CONFLICT (referee_id) WHERE status IN ('pending', 'completed')
+         DO NOTHING`,
+        [referrerId, newUser.rows[0].user_id],
+      );
+    }
 
     // Admin notifications: new user registration
     try {
