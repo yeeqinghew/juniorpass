@@ -9,6 +9,9 @@ const authorization = authMiddleware.forRole(
 const adminAuthorization = authMiddleware.forRole(AUTH_ROLES.ADMIN);
 const adminOnly = require("../middleware/adminOnly");
 const sendEmail = require("../utils/emailSender");
+const {
+  referralInvitationEmail,
+} = require("../utils/emailTemplate");
 const { generateReferralCode } = require("../utils/referralGenerator");
 const {
   REFERRAL_REWARD_CREDITS,
@@ -215,25 +218,12 @@ router.post("/share-email", authorization, async (req, res) => {
     const senderName = userResult.rows[0].name;
 
     // Send email
-    const emailContent = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #333;">Join Junior Pass!</h2>
-        <p>Hi ${recipient_name},</p>
-        <p>${senderName} thinks you should check out Junior Pass - a platform for booking enrichment classes for kids in Singapore!</p>
-        
-        <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-          <p style="margin: 0 0 10px 0;"><strong>Special Offer:</strong></p>
-          <p style="margin: 0 0 15px 0;">Use referral code <strong>${referralCode}</strong> or <a href="${referralLink}">click here</a> to sign up. After your first qualifying class booking becomes non-refundable, you will both receive <strong>2 credits</strong>.</p>
-          <p style="margin: 0; color: #666; font-size: 14px;">Cancelled or refunded bookings do not qualify.</p>
-        </div>
-
-        <p><a href="${referralLink}" style="display: inline-block; background-color: #1890ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px;">Sign Up Now</a></p>
-        
-        <p style="color: #666; font-size: 14px; margin-top: 30px;">
-          Questions? Visit <a href="https://www.juniorpass.sg">juniorpass.sg</a>
-        </p>
-      </div>
-    `;
+    const emailContent = referralInvitationEmail({
+      recipientName: recipient_name,
+      senderName,
+      referralCode,
+      referralLink,
+    });
 
     await sendEmail(
       email,
