@@ -8,7 +8,11 @@ const syncScrollLock = () => {
 
 const usePageScrollLock = (locked: boolean): void => {
   useEffect(() => {
-    if (!locked) return undefined;
+    if (!locked) {
+      // Clear a stale class left behind if a loading dialog was interrupted.
+      syncScrollLock();
+      return undefined;
+    }
 
     activeLocks += 1;
     syncScrollLock();
