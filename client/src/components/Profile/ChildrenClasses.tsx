@@ -912,17 +912,6 @@ const ChildrenClasses = () => {
                 handleEditChild(child);
               }}
             />
-            <Button
-              danger
-              type="text"
-              icon={<DeleteOutlined />}
-              className="cc-panel-btn"
-              aria-label={`Delete ${child.name}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleDeleteChild(child);
-              }}
-            />
           </Space>
         }
       >

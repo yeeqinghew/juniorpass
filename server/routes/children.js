@@ -236,6 +236,20 @@ router.delete("/:child_id", authorization, async (req, res) => {
       return res.status(403).json({ error: "Forbidden" });
     }
 
+    const bookingHistory = await pool.query(
+      "SELECT 1 FROM bookings WHERE child_id = $1 LIMIT 1",
+      [child_id],
+    );
+    const transactionHistory = await pool.query(
+      "SELECT 1 FROM transactions WHERE child_id = $1 LIMIT 1",
+      [child_id],
+    );
+    if (bookingHistory.rowCount > 0 || transactionHistory.rowCount > 0) {
+      return res.status(409).json({
+        error: "Children with booking or payment history cannot be deleted",
+      });
+    }
+
     await pool.query("DELETE FROM children WHERE child_id = $1", [child_id]);
 
     // Invalidate cache for this parent's children
