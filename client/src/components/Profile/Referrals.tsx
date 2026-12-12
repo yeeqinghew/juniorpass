@@ -50,6 +50,16 @@ type ReferralData = {
 };
 
 type ShareEmailValues = { email: string; recipient_name?: string };
+type ShareEmailError = { error?: string; retry_after_seconds?: number };
+
+const formatCooldown = (seconds: number): string => {
+  const totalMinutes = Math.max(1, Math.ceil(seconds / 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  if (minutes === 0) return `${hours} hour${hours === 1 ? "" : "s"}`;
+  return `${hours}h ${minutes}m`;
+};
 
 const Referrals = () => {
   const { user } = useUserContext();
@@ -113,7 +123,14 @@ const Referrals = () => {
         setShareModalOpen(false);
         form.resetFields();
       } else {
-        toast.error("Failed to send invitation");
+        const error = (await res.json().catch(() => ({}))) as ShareEmailError;
+        if (res.status === 429 && error.retry_after_seconds) {
+          toast.error(
+            `We already sent an invitation to this address. Try again in ${formatCooldown(error.retry_after_seconds)}.`,
+          );
+        } else {
+          toast.error(error.error || "We could not send the invitation. Please try again.");
+        }
       }
     } catch {
       toast.error("Error sending invitation");
