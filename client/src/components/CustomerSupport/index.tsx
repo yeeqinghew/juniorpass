@@ -11,6 +11,8 @@ import {
   Typography,
 } from "antd";
 import {
+  CheckCircleOutlined,
+  ClockCircleOutlined,
   CustomerServiceOutlined,
   MailOutlined,
   SafetyCertificateOutlined,
@@ -23,7 +25,7 @@ import { useUserContext } from "../UserContext";
 import { API_ENDPOINTS, fetchWithAuth } from "../../utils/api";
 import "./index.css";
 
-const { Title, Paragraph, Text } = Typography;
+const { Title, Text } = Typography;
 const { TextArea } = Input;
 
 type SupportFormValues = {
@@ -93,43 +95,71 @@ const CustomerSupport = ({ embedded = false }: CustomerSupportProps) => {
       className={`customer-support-page${embedded ? " customer-support-page-embedded" : ""}`}
     >
       <div className="customer-support-shell">
+        {/* Heading */}
         <div className="customer-support-heading">
-          <span className="customer-support-kicker">Junior Pass support</span>
-          <Title level={1}>How can we help?</Title>
-          <Paragraph>
+          <div className="customer-support-kicker">
+            <span className="customer-support-kicker-dot" />
+            Junior Pass Support
+          </div>
+          <Title level={1}>
+            How can we help you?
+          </Title>
+          <p>
             Tell us what happened and our team will investigate. For missing
             credits, include the payment reference shown by HitPay or on your receipt.
-          </Paragraph>
+          </p>
+          <div className="support-trust-chips">
+            <span className="support-trust-chip">
+              <ClockCircleOutlined /> Replies within 48 hours
+            </span>
+            <span className="support-trust-chip">
+              <CheckCircleOutlined /> Secure &amp; confidential
+            </span>
+            <span className="support-trust-chip">
+              <SafetyCertificateOutlined /> No sensitive data needed
+            </span>
+          </div>
         </div>
 
+        {/* Grid */}
         <div
           className={`customer-support-grid${embedded ? " customer-support-grid-embedded" : ""}`}
         >
+          {/* Info card */}
           <div className="customer-support-info-column">
             <Card className="customer-support-info-card" variant="borderless">
+              <div className="support-info-card-top-stripe" />
               <div className="support-info-icon"><WalletOutlined /></div>
               <Title level={3}>Payment or credit issue?</Title>
-              <Paragraph>
+              <p>
                 Your payment reference helps us locate the top-up without asking
                 for card details, passwords, or sensitive child information.
-              </Paragraph>
+              </p>
               <div className="support-safety-note">
                 <SafetyCertificateOutlined />
-                <Text>Never send us your password, OTP, or full card number.</Text>
+                <span>Never send us your password, OTP, or full card number.</span>
               </div>
-              <a className="support-email-link" href="mailto:admin@juniorpass.sg">
-                <MailOutlined /> admin@juniorpass.sg
-              </a>
+              <div className="support-divider" />
+              <div className="support-contact-method">
+                <span className="support-contact-method-icon"><MailOutlined /></span>
+                <div>
+                  <Text className="support-contact-method-label">Email us</Text>
+                  <a className="support-email-link" href="mailto:admin@juniorpass.sg">
+                    admin@juniorpass.sg
+                  </a>
+                </div>
+              </div>
             </Card>
           </div>
 
+          {/* Form card */}
           <div className="customer-support-form-column">
             <Card className="customer-support-form-card" variant="borderless">
-              <div className="support-form-title">
-                <CustomerServiceOutlined />
-                <div>
+              <div className="support-form-header">
+                <span className="support-form-header-icon"><CustomerServiceOutlined /></span>
+                <div className="support-form-header-text">
                   <Title level={2}>Contact us</Title>
-                  <Text>Fields marked with an asterisk are required.</Text>
+                  <span>Fields marked with an asterisk are required.</span>
                 </div>
               </div>
 
