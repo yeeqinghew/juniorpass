@@ -8,10 +8,7 @@
 
 html,
 body {
-  overscroll-behavior: none;
   font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  overflow-x: hidden;
-  max-width: 100vw;
 }
 
 body.app-scroll-locked {
