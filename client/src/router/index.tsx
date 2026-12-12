@@ -34,7 +34,12 @@ const { Title, Text } = Typography;
 
 const Routers = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, setLoading, setAuth } = useUserContext();
+  const {
+    isAuthenticated,
+    loading: authLoading,
+    setLoading,
+    setAuth,
+  } = useUserContext();
   const [isTimeoutModalOpen, setIsTimeoutModalOpen] = useState(false);
   const [isRenewingSession, setIsRenewingSession] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -182,7 +187,7 @@ const Routers = () => {
           <Route
             path="/login"
             element={
-              !isAuthenticated ? (
+              authLoading ? null : !isAuthenticated ? (
                 <Login />
               ) : (
                 <Navigate replace to="/profile" state={"account"} />
@@ -192,7 +197,7 @@ const Routers = () => {
           <Route
             path="/register"
             element={
-              !isAuthenticated ? (
+              authLoading ? null : !isAuthenticated ? (
                 <Register />
               ) : (
                 <Navigate replace to="/profile" state={"account"} />
