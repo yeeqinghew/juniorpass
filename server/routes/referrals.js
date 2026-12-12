@@ -37,6 +37,12 @@ const referralEmailLimiter = rateLimit({
 const normalizeRecipientEmail = (value) => String(value || "").trim().toLowerCase();
 const normalizeRecipientName = (value) => String(value || "").trim();
 const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const maskRecipientEmail = (value) => {
+  const [localPart, domain] = String(value || "").split("@");
+  if (!localPart || !domain) return "";
+
+  return `${localPart.slice(0, 1)}${"•".repeat(Math.max(3, localPart.length - 1))}@${domain}`;
+};
 
 // Get user's referral info
 router.get("/my-referral", authorization, async (req, res) => {
@@ -70,34 +76,58 @@ router.get("/my-referral", authorization, async (req, res) => {
       [userId, REFERRAL_REWARD_CREDITS],
     );
 
-    // Get recent referrals
-    // const referrals = await pool.query(
-    //   `
-    //   SELECT
-    //     r.id,
-    //     r.status,
-    //     r.created_at,
-    //     r.completed_at,
-    //     u.name as referee_name,
-    //     u.email as referee_email
-    //   FROM referrals r
-    //   JOIN users u ON r.referee_id = u.user_id
-    //   WHERE r.referrer_id = $1
-    //   ORDER BY r.created_at DESC
-    //   LIMIT 10
-    //   `,
-    //   [userId],
-    // );
+    const [referrals, invitations, invitationCount] = await Promise.all([
+      pool.query(
+        `
+        SELECT
+          r.id,
+          r.status,
+          r.created_at,
+          u.name as referee_name,
+          u.email as referee_email
+        FROM referrals r
+        JOIN users u ON r.referee_id = u.user_id
+        WHERE r.referrer_id = $1
+        ORDER BY r.created_at DESC
+        LIMIT 10
+        `,
+        [userId],
+      ),
+      pool.query(
+        `
+        SELECT recipient_name, recipient_email, sent_at
+        FROM referral_email_invitations
+        WHERE sender_id = $1
+          AND status = 'sent'
+        ORDER BY sent_at DESC
+        LIMIT 10
+        `,
+        [userId],
+      ),
+      pool.query(
+        `SELECT COUNT(*) AS sent_invitations
+         FROM referral_email_invitations
+         WHERE sender_id = $1
+           AND status = 'sent'`,
+        [userId],
+      ),
+    ]);
 
-    // Define fixed reward amount
-    // Referral rewards use the shared REFERRAL_REWARD_CREDITS constant.
+    const sentInvitations = Number(invitationCount.rows[0].sent_invitations);
 
     res.status(200).json({
       referral_code: referralCode,
-      stats: stats.rows[0],
+      stats: {
+        ...stats.rows[0],
+        sent_invitations: sentInvitations,
+      },
       reward_amount: REFERRAL_REWARD_CREDITS,
-      // recent_referrals: referrals.rows,
-      // reward_amount: REFERRAL_REWARD_CREDITS,
+      recent_referrals: referrals.rows,
+      recent_invitations: invitations.rows.map((invitation) => ({
+        recipient_name: invitation.recipient_name,
+        recipient_email: maskRecipientEmail(invitation.recipient_email),
+        sent_at: invitation.sent_at,
+      })),
     });
   } catch (error) {
     console.error("Error fetching referral info:", error.message);

@@ -402,6 +402,11 @@
   font-weight: var(--font-weight-bold);
 }
 
+.rf-referral-avatar--invitation {
+  background: var(--bg-light-pink);
+  color: var(--accent-pink-dark);
+}
+
 .rf-referral-info {
   min-width: 0;
 }
@@ -432,6 +437,12 @@
   text-transform: capitalize;
 }
 
+.rf-status-tag--sent.ant-tag {
+  border-color: rgba(152, 189, 210, 0.55);
+  background: var(--bg-light-blue);
+  color: var(--primary-dark);
+}
+
 .rf-referral-email {
   display: block;
   overflow: hidden;
@@ -459,6 +470,11 @@
 
 .rf-referral-reward strong.pending {
   color: var(--accent-gold-dark);
+  font-size: 11px;
+}
+
+.rf-referral-reward--invitation strong {
+  color: var(--text-secondary);
   font-size: 11px;
 }
 

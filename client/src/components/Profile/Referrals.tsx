@@ -32,6 +32,7 @@ type ReferralStats = {
   completed_referrals?: number;
   pending_referrals?: number;
   total_credits_earned?: number;
+  sent_invitations?: number;
 };
 
 type RecentReferral = {
@@ -42,11 +43,18 @@ type RecentReferral = {
   created_at: string;
 };
 
+type RecentInvitation = {
+  recipient_name: string;
+  recipient_email: string;
+  sent_at: string;
+};
+
 type ReferralData = {
   reward_amount?: number;
   referral_code: string;
   stats?: ReferralStats;
-  recent_referrals: RecentReferral[];
+  recent_referrals?: RecentReferral[];
+  recent_invitations?: RecentInvitation[];
 };
 
 type ShareEmailValues = { email: string; recipient_name?: string };
@@ -60,6 +68,13 @@ const formatCooldown = (seconds: number): string => {
   if (minutes === 0) return `${hours} hour${hours === 1 ? "" : "s"}`;
   return `${hours}h ${minutes}m`;
 };
+
+const formatActivityDate = (value: string): string =>
+  new Date(value).toLocaleDateString("en-SG", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 
 const Referrals = () => {
   const { user } = useUserContext();
@@ -122,6 +137,10 @@ const Referrals = () => {
         toast.success("Invitation sent!");
         setShareModalOpen(false);
         form.resetFields();
+        const refreshed = await fetchWithAuth(API_ENDPOINTS.MY_REFERRAL);
+        if (refreshed.ok) {
+          setReferralData((await refreshed.json()) as ReferralData);
+        }
       } else {
         const error = (await res.json().catch(() => ({}))) as ShareEmailError;
         if (res.status === 429 && error.retry_after_seconds) {
@@ -144,14 +163,17 @@ const Referrals = () => {
 
   const rewardAmount = referralData?.reward_amount || 2;
   const stats = referralData?.stats || {};
+  const recentReferrals = referralData?.recent_referrals || [];
+  const recentInvitations = referralData?.recent_invitations || [];
+  const hasReferralActivity = recentReferrals.length > 0 || recentInvitations.length > 0;
   const referralLink = `${window.location.origin}/register?referral_code=${referralData?.referral_code || ""}`;
 
   const statItems = [
     {
       key: "total",
       icon: <UserAddOutlined />,
-      value: stats.total_referrals || 0,
-      label: "Friends invited",
+      value: stats.sent_invitations || 0,
+      label: "Invitations sent",
       color: "primary",
     },
     {
@@ -306,16 +328,16 @@ const Referrals = () => {
                 <div className="rf-panel-header">
                   <div>
                     <span className="rf-panel-eyebrow">Activity</span>
-                    <h4>Recent referrals</h4>
+                    <h4>Referral activity</h4>
                   </div>
-                  {referralData.recent_referrals?.length > 0 && (
+                  {hasReferralActivity && (
                     <span className="rf-count-pill">
-                      {referralData.recent_referrals.length} total
+                      {recentInvitations.length + recentReferrals.length} total
                     </span>
                   )}
                 </div>
 
-                {!referralData.recent_referrals?.length ? (
+                {!hasReferralActivity ? (
                   <div className="rf-empty">
                     <span className="rf-empty-icon">
                       <UserAddOutlined />
@@ -335,7 +357,34 @@ const Referrals = () => {
                   </div>
                 ) : (
                   <div className="rf-list-body">
-                    {referralData.recent_referrals.map((referral) => (
+                    {recentInvitations.map((invitation) => (
+                      <div
+                        className="rf-referral-item rf-referral-item--invitation"
+                        key={`${invitation.recipient_email}-${invitation.sent_at}`}
+                      >
+                        <span className="rf-referral-avatar rf-referral-avatar--invitation">
+                          <MailOutlined />
+                        </span>
+                        <div className="rf-referral-info">
+                          <div className="rf-referral-row">
+                            <span className="rf-referral-name">
+                              {invitation.recipient_name || "Friend"}
+                            </span>
+                            <Tag className="rf-status-tag rf-status-tag--sent">
+                              Invite sent
+                            </Tag>
+                          </div>
+                          <span className="rf-referral-email">
+                            {invitation.recipient_email}
+                          </span>
+                        </div>
+                        <div className="rf-referral-reward rf-referral-reward--invitation">
+                          <strong>Awaiting sign-up</strong>
+                          <span>{formatActivityDate(invitation.sent_at)}</span>
+                        </div>
+                      </div>
+                    ))}
+                    {recentReferrals.map((referral) => (
                       <div
                         className="rf-referral-item"
                         key={referral.id || referral.referee_email}
@@ -388,14 +437,7 @@ const Referrals = () => {
                             )}
                           </strong>
                           <span>
-                            {new Date(referral.created_at).toLocaleDateString(
-                              "en-US",
-                              {
-                                month: "short",
-                                day: "numeric",
-                                year: "numeric",
-                              },
-                            )}
+                            {formatActivityDate(referral.created_at)}
                           </span>
                         </div>
                       </div>
