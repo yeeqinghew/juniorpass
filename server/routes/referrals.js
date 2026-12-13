@@ -84,9 +84,36 @@ router.get("/my-referral", authorization, async (req, res) => {
           r.status,
           r.created_at,
           u.name as referee_name,
-          u.email as referee_email
+          u.email as referee_email,
+          pending_booking.booking_id AS pending_booking_id,
+          pending_booking.qualifies_at
         FROM referrals r
         JOIN users u ON r.referee_id = u.user_id
+        LEFT JOIN LATERAL (
+          SELECT
+            b.booking_id,
+            CASE
+              WHEN COALESCE((b.policy_snapshot->>'refund_before_deadline_percent')::numeric, 100) = 0
+               AND COALESCE((b.policy_snapshot->>'refund_after_deadline_percent')::numeric, 0) = 0
+                THEN b.created_at
+              WHEN COALESCE((b.policy_snapshot->>'refund_after_deadline_percent')::numeric, 0) = 0
+                THEN b.start_date - make_interval(
+                  hours => COALESCE((b.policy_snapshot->>'cancellation_notice_hours')::integer, 24)
+                )
+              ELSE b.start_date
+            END AS qualifies_at
+          FROM bookings b
+          WHERE b.user_id = r.referee_id
+            AND b.created_at >= r.created_at
+            AND b.status = 'confirmed'
+            AND COALESCE(b.refunded_credits, 0) = 0
+            AND NOT EXISTS (
+              SELECT 1 FROM refund_requests rr
+              WHERE rr.booking_id = b.booking_id AND rr.status <> 'rejected'
+            )
+          ORDER BY b.created_at, b.booking_id
+          LIMIT 1
+        ) AS pending_booking ON TRUE
         WHERE r.referrer_id = $1
         ORDER BY r.created_at DESC
         LIMIT 10

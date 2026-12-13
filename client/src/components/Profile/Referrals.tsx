@@ -41,6 +41,8 @@ type RecentReferral = {
   referee_name?: string;
   status: string;
   created_at: string;
+  pending_booking_id?: string;
+  qualifies_at?: string;
 };
 
 type RecentInvitation = {
@@ -187,7 +189,7 @@ const Referrals = () => {
       key: "pending",
       icon: <ClockCircleOutlined />,
       value: stats.pending_referrals || 0,
-      label: "Awaiting booking",
+      label: "Awaiting qualification",
       color: "warning",
     },
     {
@@ -413,7 +415,11 @@ const Referrals = () => {
                               }
                               className="rf-status-tag"
                             >
-                              {referral.status}
+                              {referral.status === "completed"
+                                ? "completed"
+                                : referral.pending_booking_id
+                                  ? "Booked"
+                                  : "Pending"}
                             </Tag>
                           </div>
                           <span className="rf-referral-email">
@@ -432,12 +438,16 @@ const Referrals = () => {
                               </>
                             ) : (
                               <>
-                                <ClockCircleOutlined /> Awaiting booking
+                                <ClockCircleOutlined /> {referral.pending_booking_id
+                                  ? "Awaiting non-refundable date"
+                                  : "Awaiting booking"}
                               </>
                             )}
                           </strong>
                           <span>
-                            {formatActivityDate(referral.created_at)}
+                            {referral.pending_booking_id && referral.qualifies_at
+                              ? `Eligible ${formatActivityDate(referral.qualifies_at)}`
+                              : formatActivityDate(referral.created_at)}
                           </span>
                         </div>
                       </div>
