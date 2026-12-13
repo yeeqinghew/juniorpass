@@ -126,6 +126,13 @@ router.get("/my-referral", authorization, async (req, res) => {
         FROM referral_email_invitations
         WHERE sender_id = $1
           AND status = 'sent'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM referrals r
+            JOIN users referee ON referee.user_id = r.referee_id
+            WHERE r.referrer_id = referral_email_invitations.sender_id
+              AND LOWER(referee.email) = referral_email_invitations.recipient_email
+          )
         ORDER BY sent_at DESC
         LIMIT 10
         `,

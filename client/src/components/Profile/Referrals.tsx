@@ -51,6 +51,10 @@ type RecentInvitation = {
   sent_at: string;
 };
 
+type ReferralActivity =
+  | { kind: "invitation"; occurredAt: string; invitation: RecentInvitation }
+  | { kind: "referral"; occurredAt: string; referral: RecentReferral };
+
 type ReferralData = {
   reward_amount?: number;
   referral_code: string;
@@ -167,7 +171,25 @@ const Referrals = () => {
   const stats = referralData?.stats || {};
   const recentReferrals = referralData?.recent_referrals || [];
   const recentInvitations = referralData?.recent_invitations || [];
-  const hasReferralActivity = recentReferrals.length > 0 || recentInvitations.length > 0;
+  const recentActivity: ReferralActivity[] = [
+    ...recentInvitations.map((invitation) => ({
+      kind: "invitation" as const,
+      occurredAt: invitation.sent_at,
+      invitation,
+    })),
+    ...recentReferrals.map((referral) => ({
+      kind: "referral" as const,
+      occurredAt: referral.created_at,
+      referral,
+    })),
+  ]
+    .sort(
+      (first, second) =>
+        new Date(second.occurredAt).getTime() -
+        new Date(first.occurredAt).getTime(),
+    )
+    .slice(0, 10);
+  const hasReferralActivity = recentActivity.length > 0;
   const referralLink = `${window.location.origin}/register?referral_code=${referralData?.referral_code || ""}`;
 
   const statItems = [
@@ -334,7 +356,7 @@ const Referrals = () => {
                   </div>
                   {hasReferralActivity && (
                     <span className="rf-count-pill">
-                      {recentInvitations.length + recentReferrals.length} total
+                      {recentActivity.length}{recentActivity.length === 10 ? "+" : ""} recent
                     </span>
                   )}
                 </div>
@@ -359,99 +381,106 @@ const Referrals = () => {
                   </div>
                 ) : (
                   <div className="rf-list-body">
-                    {recentInvitations.map((invitation) => (
-                      <div
-                        className="rf-referral-item rf-referral-item--invitation"
-                        key={`${invitation.recipient_email}-${invitation.sent_at}`}
-                      >
-                        <span className="rf-referral-avatar rf-referral-avatar--invitation">
-                          <MailOutlined />
-                        </span>
-                        <div className="rf-referral-info">
-                          <div className="rf-referral-row">
-                            <span className="rf-referral-name">
-                              {invitation.recipient_name || "Friend"}
-                            </span>
-                            <Tag className="rf-status-tag rf-status-tag--sent">
-                              Invite sent
-                            </Tag>
-                          </div>
-                          <span className="rf-referral-email">
-                            {invitation.recipient_email}
-                          </span>
-                        </div>
-                        <div className="rf-referral-reward rf-referral-reward--invitation">
-                          <strong>Awaiting sign-up</strong>
-                          <span>{formatActivityDate(invitation.sent_at)}</span>
-                        </div>
-                      </div>
-                    ))}
-                    {recentReferrals.map((referral) => (
-                      <div
-                        className="rf-referral-item"
-                        key={referral.id || referral.referee_email}
-                      >
-                        <span className="rf-referral-avatar">
-                          {referral.referee_name?.charAt(0)?.toUpperCase() ||
-                            "?"}
-                        </span>
-                        <div className="rf-referral-info">
-                          <div className="rf-referral-row">
-                            <span className="rf-referral-name">
-                              {referral.referee_name}
-                            </span>
-                            <Tag
-                              color={
-                                referral.status === "completed"
-                                  ? "success"
-                                  : "warning"
-                              }
-                              icon={
-                                referral.status === "completed" ? (
-                                  <CheckCircleOutlined />
-                                ) : (
-                                  <ClockCircleOutlined />
-                                )
-                              }
-                              className="rf-status-tag"
-                            >
-                              {referral.status === "completed"
-                                ? "completed"
-                                : referral.pending_booking_id
-                                  ? "Booked"
-                                  : "Pending"}
-                            </Tag>
-                          </div>
-                          <span className="rf-referral-email">
-                            {referral.referee_email}
-                          </span>
-                        </div>
-                        <div className="rf-referral-reward">
-                          <strong
-                            className={
-                              referral.status === "completed" ? "" : "pending"
-                            }
+                    {recentActivity.map((activity) => {
+                      if (activity.kind === "invitation") {
+                        const { invitation } = activity;
+                        return (
+                          <div
+                            className="rf-referral-item rf-referral-item--invitation"
+                            key={`${invitation.recipient_email}-${invitation.sent_at}`}
                           >
-                            {referral.status === "completed" ? (
-                              <>
-                                <GiftOutlined /> +{rewardAmount}
-                              </>
-                            ) : (
-                              <>
-                                <ClockCircleOutlined /> {referral.pending_booking_id
-                                  ? "Awaiting non-refundable date"
-                                  : "Awaiting booking"}
-                              </>
-                            )}
-                          </strong>
-                          <span>
-                            {referral.pending_booking_id && referral.qualifies_at
-                              ? `Eligible ${formatActivityDate(referral.qualifies_at)}`
-                              : formatActivityDate(referral.created_at)}
+                            <span className="rf-referral-avatar rf-referral-avatar--invitation">
+                              <MailOutlined />
+                            </span>
+                            <div className="rf-referral-info">
+                              <div className="rf-referral-row">
+                                <span className="rf-referral-name">
+                                  {invitation.recipient_name || "Friend"}
+                                </span>
+                                <Tag className="rf-status-tag rf-status-tag--sent">
+                                  Invite sent
+                                </Tag>
+                              </div>
+                              <span className="rf-referral-email">
+                                {invitation.recipient_email}
+                              </span>
+                            </div>
+                            <div className="rf-referral-reward rf-referral-reward--invitation">
+                              <strong>Awaiting sign-up</strong>
+                              <span>{formatActivityDate(invitation.sent_at)}</span>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      const { referral } = activity;
+                      return (
+                        <div
+                          className="rf-referral-item"
+                          key={referral.id || referral.referee_email}
+                        >
+                          <span className="rf-referral-avatar">
+                            {referral.referee_name?.charAt(0)?.toUpperCase() ||
+                              "?"}
                           </span>
+                          <div className="rf-referral-info">
+                            <div className="rf-referral-row">
+                              <span className="rf-referral-name">
+                                {referral.referee_name}
+                              </span>
+                              <Tag
+                                color={
+                                  referral.status === "completed"
+                                    ? "success"
+                                    : "warning"
+                                }
+                                icon={
+                                  referral.status === "completed" ? (
+                                    <CheckCircleOutlined />
+                                  ) : (
+                                    <ClockCircleOutlined />
+                                  )
+                                }
+                                className="rf-status-tag"
+                              >
+                                {referral.status === "completed"
+                                  ? "completed"
+                                  : referral.pending_booking_id
+                                    ? "Booked"
+                                    : "Pending"}
+                              </Tag>
+                            </div>
+                            <span className="rf-referral-email">
+                              {referral.referee_email}
+                            </span>
+                          </div>
+                          <div className="rf-referral-reward">
+                            <strong
+                              className={
+                                referral.status === "completed" ? "" : "pending"
+                              }
+                            >
+                              {referral.status === "completed" ? (
+                                <>
+                                  <GiftOutlined /> +{rewardAmount}
+                                </>
+                              ) : (
+                                <>
+                                  <ClockCircleOutlined /> {referral.pending_booking_id
+                                    ? "Awaiting non-refundable date"
+                                    : "Awaiting booking"}
+                                </>
+                              )}
+                            </strong>
+                            <span>
+                              {referral.pending_booking_id && referral.qualifies_at
+                                ? `Eligible ${formatActivityDate(referral.qualifies_at)}`
+                                : formatActivityDate(referral.created_at)}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
