@@ -747,3 +747,7 @@
     padding: 48px 40px;
   }
 }
+.register-optional-label {
+  color: var(--text-secondary);
+  font-weight: var(--font-weight-normal);
+}

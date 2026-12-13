@@ -73,7 +73,10 @@ const useHandleLogin = ({ from, fromState, setLoading }: UseHandleLoginOptions) 
     }
   };
 
-  const handleGoogleLogin = async (values: CredentialResponse): Promise<void> => {
+  const handleGoogleLogin = async (
+    values: CredentialResponse,
+    referralCode?: string,
+  ): Promise<void> => {
     try {
       if (setLoading) setLoading(true);
       const { credential } = values;
@@ -82,6 +85,7 @@ const useHandleLogin = ({ from, fromState, setLoading }: UseHandleLoginOptions) 
           method: "POST",
           body: JSON.stringify({
             googleCredential: credential,
+            referral_code: referralCode?.trim().toUpperCase() || undefined,
           }),
         });
         await handleResponse(response, from);

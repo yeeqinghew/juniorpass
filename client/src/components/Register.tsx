@@ -27,6 +27,7 @@ type RegistrationValues = {
   email: string;
   phoneNumber: string;
   password: string;
+  referral_code?: string;
 };
 
 type RegistrationFieldChange = Partial<RegistrationValues>;
@@ -63,25 +64,28 @@ const Register = () => {
   }, [location]);
 
   // Validate referral code with backend
-  const validateReferralCode = async (code: string): Promise<void> => {
+  const validateReferralCode = async (code: string): Promise<string | null> => {
+    const normalizedCode = code.trim().toUpperCase();
+    if (!normalizedCode) return null;
+
     try {
       const response = await fetchWithAuth(API_ENDPOINTS.REGISTER_WITH_CODE, {
         method: "POST",
-        body: JSON.stringify({ referral_code: code }),
+        body: JSON.stringify({ referral_code: normalizedCode }),
       });
 
       const data = (await response.json()) as ReferralValidationResponse;
 
       if (response.ok && data.valid) {
-        setReferralCode(code);
-        toast.success(`Referral code ${code} applied. You will both receive 2 credits after your first qualifying class booking becomes non-refundable.`, {
-          duration: 5000,
-        });
+        setReferralCode(normalizedCode);
+        registerForm.setFieldValue("referral_code", normalizedCode);
+        return normalizedCode;
       } else {
-        toast.error("Invalid referral code");
+        return null;
       }
     } catch (error) {
       console.error("Error validating referral code:", error);
+      return null;
     }
   };
 
@@ -95,6 +99,16 @@ const Register = () => {
     setIsSendingOTP(true);
     try {
       const email = values.email;
+      const enteredReferralCode = String(values.referral_code || "").trim();
+      let appliedReferralCode = referralCode;
+
+      if (enteredReferralCode) {
+        appliedReferralCode = await validateReferralCode(enteredReferralCode);
+        if (!appliedReferralCode) {
+          toast.error("Enter a valid referral code or leave the field blank.");
+          return;
+        }
+      }
 
       // API: Check if email is already registered
       const checkEmailResponse = await fetchWithAuth(API_ENDPOINTS.CHECK_EMAIL, {
@@ -119,7 +133,7 @@ const Register = () => {
       navigate("/verify-otp", {
         state: {
           ...values,
-          referral_code: referralCode  // Pass referral code along
+          referral_code: appliedReferralCode,
         }
       });
     } catch {
@@ -136,6 +150,9 @@ const Register = () => {
       const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
       setIsEmailValid(emailValid);
       setIsEmailDuplicate(false);
+    }
+    if (changedValues.referral_code !== undefined) {
+      setReferralCode(null);
     }
   };
 
@@ -171,7 +188,12 @@ const Register = () => {
           {/* Google Login */}
           <div className="google-login-wrapper">
             <GoogleLogin
-              onSuccess={handleGoogleLogin}
+              onSuccess={(credential) =>
+                handleGoogleLogin(
+                  credential,
+                  registerForm.getFieldValue("referral_code"),
+                )
+              }
               onError={() => toast.error("Google sign-up could not be completed.")}
               theme="outline"
               size="large"
@@ -242,6 +264,20 @@ const Register = () => {
                 type="email"
                 size="large"
                 className="register-input"
+              />
+            </Form.Item>
+
+            <Form.Item
+              name="referral_code"
+              label={<Text strong>Referral Code <span className="register-optional-label">(Optional)</span></Text>}
+              normalize={(value) => String(value || "").toUpperCase().replace(/\s/g, "")}
+            >
+              <Input
+                prefix={<GiftOutlined className="input-icon" />}
+                size="large"
+                className="register-input"
+                maxLength={10}
+                placeholder="Enter a friend’s referral code"
               />
             </Form.Item>
 

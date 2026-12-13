@@ -237,7 +237,7 @@ router.post("/login", userLoginLimiter, validInfo, async (req, res) => {
 
 router.post("/login/google", googleLoginLimiter, async (req, res) => {
   try {
-    const { googleCredential } = req.body;
+    const { googleCredential, referral_code: referralCodeInput } = req.body;
 
     const ticket = await client.verifyIdToken({
       idToken: googleCredential,
@@ -278,6 +278,19 @@ router.post("/login/google", googleLoginLimiter, async (req, res) => {
     }
 
     if (existingUser.rows.length === 0) {
+      const referralCodeInputNormalized = String(referralCodeInput || "").trim().toUpperCase();
+      let referrerId = null;
+      if (referralCodeInputNormalized) {
+        const referrer = await pool.query(
+          "SELECT user_id FROM referral_codes WHERE code = $1",
+          [referralCodeInputNormalized],
+        );
+        if (referrer.rowCount === 0) {
+          return res.status(400).json({ message: "Invalid referral code" });
+        }
+        referrerId = referrer.rows[0].user_id;
+      }
+
       // new user, register
       const newUser = await pool.query(
         `INSERT INTO users (email, name, user_type, method, display_picture) 
@@ -293,6 +306,16 @@ router.post("/login/google", googleLoginLimiter, async (req, res) => {
       }
 
       const referralCode = await generateReferralCode(newUser.rows[0].user_id);
+
+      if (referrerId) {
+        await pool.query(
+          `INSERT INTO referrals (referrer_id, referee_id, status)
+           VALUES ($1, $2, 'pending')
+           ON CONFLICT (referee_id) WHERE status IN ('pending', 'completed')
+           DO NOTHING`,
+          [referrerId, newUser.rows[0].user_id],
+        );
+      }
 
       return res.status(200).json(
         issueAuthSession(res, newUser.rows[0].user_id, AUTH_ROLES.USER, {
