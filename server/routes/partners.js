@@ -13,7 +13,18 @@ const client = require("../utils/redisClient");
 const validInfo = require("../middleware/validInfo");
 const sendEmail = require("../utils/emailSender");
 const { issueAuthSession, revokeAuthSession } = require("../utils/authSession");
-const { partnerLoginLimiter } = require("../middleware/authRateLimiters");
+const {
+  partnerLoginLimiter,
+  forgotPasswordLimiter,
+  resetPasswordLimiter,
+} = require("../middleware/authRateLimiters");
+const {
+  buildResetPasswordUrl,
+  createResetToken,
+  hashResetToken,
+  resolvePasswordResetTable,
+} = require("../utils/passwordReset");
+const { resetPasswordHtmlTemplate } = require("../utils/resetPasswordHtmlTemplate");
 const { parseCategoryIds } = require("../utils/categories");
 const { isStrongPassword } = require("../utils/passwordValidation");
 const { withMinimumListingCredits } = require("../utils/listingPricing");
@@ -835,6 +846,119 @@ router.get("/dashboard/bookings/export", authorization, async (req, res) => {
       error.message,
     );
     return res.status(500).json({ error: error.message });
+  }
+});
+
+router.post("/forgot-password", forgotPasswordLimiter, async (req, res) => {
+  const email = req.body?.email?.trim();
+  const genericMessage = "If that account exists, we've sent a reset email";
+
+  if (!email) {
+    return res.status(400).json({ message: "Email is required" });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT partner_id FROM partners WHERE email = $1`,
+      [email],
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(200).json({ message: genericMessage });
+    }
+
+    const partnerId = result.rows[0].partner_id;
+    const token = createResetToken();
+    const hashedToken = hashResetToken(token);
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    const resetTable = await resolvePasswordResetTable(pool);
+
+    await pool.query(`DELETE FROM ${resetTable} WHERE user_id = $1`, [partnerId]);
+
+    const resetRequest = await pool.query(
+      `INSERT INTO ${resetTable} (user_id, token, expires_at)
+       VALUES ($1, $2, $3)
+       RETURNING reset_id`,
+      [partnerId, hashedToken, expiresAt],
+    );
+
+    const resetURL = buildResetPasswordUrl(req, token);
+    const emailContent = resetPasswordHtmlTemplate(resetURL);
+
+    try {
+      await sendEmail(email, "Password Reset Request", emailContent);
+    } catch (emailError) {
+      await pool.query(`DELETE FROM ${resetTable} WHERE reset_id = $1`, [
+        resetRequest.rows[0].reset_id,
+      ]);
+      throw emailError;
+    }
+
+    res.status(200).json({ message: genericMessage });
+  } catch (err) {
+    console.error("ERROR in /partners/forgot-password:", err.message);
+    res.status(500).json({
+      message: "We couldn't send the reset email. Please try again shortly.",
+    });
+  }
+});
+
+router.post("/reset-password", resetPasswordLimiter, async (req, res) => {
+  const { token, newPassword } = req.body;
+
+  if (!token || !newPassword) {
+    return res.status(400).json({ message: "Reset token and password are required" });
+  }
+
+  if (!isStrongPassword(newPassword)) {
+    return res.status(400).json({ message: "Password does not meet complexity requirements" });
+  }
+
+  try {
+    const hashedToken = hashResetToken(token);
+    const resetTable = await resolvePasswordResetTable(pool);
+    const resetResult = await pool.query(
+      `SELECT reset_id, user_id, expires_at
+       FROM ${resetTable}
+       WHERE token IN ($1, $2)
+       ORDER BY CASE WHEN token = $1 THEN 0 ELSE 1 END
+       LIMIT 1`,
+      [hashedToken, token],
+    );
+
+    if (resetResult.rows.length === 0) {
+      return res.status(400).json({ message: "Invalid or expired token" });
+    }
+
+    const { reset_id, user_id, expires_at } = resetResult.rows[0];
+
+    if (new Date() > new Date(expires_at)) {
+      await pool.query(`DELETE FROM ${resetTable} WHERE reset_id = $1`, [reset_id]);
+      return res.status(400).json({ message: "Token expired" });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    const dbClient = await pool.connect();
+    try {
+      await dbClient.query("BEGIN");
+      await dbClient.query(
+        `UPDATE partners SET password = $1, updated_at = NOW() WHERE partner_id = $2`,
+        [hashedPassword, user_id],
+      );
+      await dbClient.query(`DELETE FROM ${resetTable} WHERE user_id = $1`, [user_id]);
+      await dbClient.query("COMMIT");
+    } catch (transactionError) {
+      await dbClient.query("ROLLBACK");
+      throw transactionError;
+    } finally {
+      dbClient.release();
+    }
+
+    res.status(200).json({ message: "Password updated successfully" });
+  } catch (err) {
+    console.error("ERROR in /partners/reset-password:", err.message);
+    res.status(500).json({ message: "Unable to reset password. Please try again." });
   }
 });
 
