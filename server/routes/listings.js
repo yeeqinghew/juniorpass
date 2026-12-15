@@ -507,6 +507,14 @@ router.get("", cacheMiddleware, async (req, res) => {
                 )
                 FROM schedule_groups sg
                 WHERE sg.listing_outlet_id = lo.listing_outlet_id
+                  AND (
+                    NOT COALESCE(sg.is_progressive, false)
+                    OR sg.full_term_start_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date
+                  )
+                  AND (
+                    NOT COALESCE(sg.is_progressive, false)
+                    OR sg.full_term_start_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date
+                  )
               )
             )
           )
@@ -539,6 +547,10 @@ router.get("", cacheMiddleware, async (req, res) => {
             AND available_s.start_time IS NOT NULL
             AND available_s.end_time IS NOT NULL
             AND COALESCE(cardinality(available_sg.package_types), 0) > 0
+            AND (
+              NOT COALESCE(available_sg.is_progressive, false)
+              OR available_sg.full_term_start_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date
+            )
         )
       ORDER BY l.created_at DESC;
       `,
@@ -645,6 +657,10 @@ router.get("/:id([0-9a-fA-F-]{36})", cacheMiddleware, async (req, res) => {
                 )
                 FROM schedule_groups sg
                 WHERE sg.listing_outlet_id = lo.listing_outlet_id
+                  AND (
+                    NOT COALESCE(sg.is_progressive, false)
+                    OR sg.full_term_start_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date
+                  )
               )
             )
           )
@@ -659,6 +675,23 @@ router.get("/:id([0-9a-fA-F-]{36})", cacheMiddleware, async (req, res) => {
         AND NOT (
           p.is_suspended = true AND
           (p.suspension_expires_at IS NULL OR p.suspension_expires_at > NOW())
+        )
+        AND EXISTS (
+          SELECT 1
+          FROM listingOutlets available_lo
+          JOIN schedule_groups available_sg
+            ON available_sg.listing_outlet_id = available_lo.listing_outlet_id
+          JOIN schedules available_s
+            ON available_s.schedule_group_id = available_sg.schedule_group_id
+          WHERE available_lo.listing_id = l.listing_id
+            AND available_s.slots > 0
+            AND available_s.start_time IS NOT NULL
+            AND available_s.end_time IS NOT NULL
+            AND COALESCE(cardinality(available_sg.package_types), 0) > 0
+            AND (
+              NOT COALESCE(available_sg.is_progressive, false)
+              OR available_sg.full_term_start_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date
+            )
         )
       ORDER BY l.created_at DESC;`,
       [id],
@@ -751,6 +784,10 @@ router.get("/partner/:partnerId", async (req, res) => {
                 )
                 FROM schedule_groups sg
                 WHERE sg.listing_outlet_id = lo.listing_outlet_id
+                  AND (
+                    NOT COALESCE(sg.is_progressive, false)
+                    OR sg.full_term_start_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date
+                  )
               )
             )
           )
@@ -760,6 +797,24 @@ router.get("/partner/:partnerId", async (req, res) => {
         ) AS outlets_info
       FROM listings l
       WHERE l.partner_id = $1
+        AND l.active = true
+        AND EXISTS (
+          SELECT 1
+          FROM listingOutlets available_lo
+          JOIN schedule_groups available_sg
+            ON available_sg.listing_outlet_id = available_lo.listing_outlet_id
+          JOIN schedules available_s
+            ON available_s.schedule_group_id = available_sg.schedule_group_id
+          WHERE available_lo.listing_id = l.listing_id
+            AND available_s.slots > 0
+            AND available_s.start_time IS NOT NULL
+            AND available_s.end_time IS NOT NULL
+            AND COALESCE(cardinality(available_sg.package_types), 0) > 0
+            AND (
+              NOT COALESCE(available_sg.is_progressive, false)
+              OR available_sg.full_term_start_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date
+            )
+        )
       ORDER BY l.created_at DESC;`,
       [partnerId],
     );
@@ -1586,6 +1641,10 @@ router.get("/search", async (req, res) => {
           AND available_s.start_time IS NOT NULL
           AND available_s.end_time IS NOT NULL
           AND COALESCE(cardinality(available_sg.package_types), 0) > 0
+          AND (
+            NOT COALESCE(available_sg.is_progressive, false)
+            OR available_sg.full_term_start_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date
+          )
       )`,
     ];
     const params = [];
@@ -1704,6 +1763,10 @@ router.get("/search", async (req, res) => {
                 )
                 FROM schedule_groups sg
                 WHERE sg.listing_outlet_id = lo.listing_outlet_id
+                  AND (
+                    NOT COALESCE(sg.is_progressive, false)
+                    OR sg.full_term_start_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Singapore')::date
+                  )
               )
             )
           )

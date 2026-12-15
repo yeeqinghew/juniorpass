@@ -132,6 +132,13 @@ const Class = () => {
 
       outlet.schedule_groups.forEach((scheduleGroup) => {
         if (!scheduleGroup.time_slots) return;
+        if (
+          scheduleGroup.is_progressive &&
+          (!scheduleGroup.full_term_start_date ||
+            dayjs(scheduleGroup.full_term_start_date).isBefore(dayjs(), "day"))
+        ) {
+          return;
+        }
 
         // Determine start date from schedule group
         let startDate;
@@ -139,6 +146,13 @@ const Class = () => {
           startDate = dayjs(scheduleGroup.full_term_start_date);
         } else {
           startDate = listing?.created_at ? dayjs(listing.created_at) : dayjs();
+        }
+
+        if (
+          scheduleGroup.is_progressive &&
+          !candidateDate.isSame(startDate, "day")
+        ) {
+          return;
         }
 
         scheduleGroup.time_slots.forEach((timeSlot) => {

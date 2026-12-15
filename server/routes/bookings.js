@@ -179,6 +179,7 @@ router.post("/", userAuthorization, async (req, res) => {
               sg.short_term_class_count,
               sg.frequency,
               sg.is_progressive,
+              sg.full_term_start_date,
               sg.pricing_dollars_per_credit
        FROM schedules s
        JOIN schedule_groups sg 
@@ -208,6 +209,17 @@ router.post("/", userAuthorization, async (req, res) => {
 
     if (!availablePackageTypes.includes(enrolledPackageType)) {
       return res.status(400).json({ error: "Package type is not available" });
+    }
+
+    if (isProgressive) {
+      const cohortStartDate = String(scheduleGroup.full_term_start_date || "").slice(0, 10);
+      const requestedStartDate = String(start_date || "").slice(0, 10);
+      if (!cohortStartDate || requestedStartDate !== cohortStartDate) {
+        return res.status(409).json({
+          code: "PROGRESSIVE_COHORT_UNAVAILABLE",
+          error: "This progressive programme can only be joined from its cohort start date",
+        });
+      }
     }
 
     // Calculate credits + number of classes using the same fallbacks as the UI.
