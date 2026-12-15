@@ -17,9 +17,6 @@ const isLocalOrigin = (origin) => {
 };
 
 const getResetPasswordBaseUrl = (req, env = process.env) => {
-  const configuredUrl = (env.FRONTEND_URL || env.CLIENT_URL || "").trim();
-  if (configuredUrl) return withoutTrailingSlash(configuredUrl);
-
   const requestOrigin = req?.get?.("origin");
   const allowedOrigins = (env.ALLOWED_ORIGINS || "")
     .split(",")
@@ -29,6 +26,12 @@ const getResetPasswordBaseUrl = (req, env = process.env) => {
   if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
     return withoutTrailingSlash(requestOrigin);
   }
+
+  // The same reset email is used by the parent site and partner portal.
+  // An explicitly trusted calling origin must therefore win over the
+  // main-site fallback configured for emails without an Origin header.
+  const configuredUrl = (env.FRONTEND_URL || env.CLIENT_URL || "").trim();
+  if (configuredUrl) return withoutTrailingSlash(configuredUrl);
 
   const isDeployed = env.NODE_ENV === "production" || env.NODE_ENV === "staging";
   if (!isDeployed && requestOrigin && isLocalOrigin(requestOrigin)) {

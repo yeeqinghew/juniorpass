@@ -23,7 +23,20 @@ test("creates an opaque reset token and stores only its digest", () => {
   assert.equal(hashResetToken(token), digest);
 });
 
-test("uses an explicitly configured frontend URL", () => {
+test("uses the trusted calling site before the configured fallback", () => {
+  const env = {
+    FRONTEND_URL: "https://staging.example.com/",
+    ALLOWED_ORIGINS: "https://partner.example.com",
+    NODE_ENV: "staging",
+  };
+
+  assert.equal(
+    getResetPasswordBaseUrl(requestFrom("https://partner.example.com"), env),
+    "https://partner.example.com",
+  );
+});
+
+test("uses the configured frontend URL when no trusted origin is available", () => {
   const env = {
     FRONTEND_URL: "https://staging.example.com/",
     NODE_ENV: "staging",

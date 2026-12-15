@@ -7,24 +7,23 @@ import { AUTH_ROLES } from "../constants/auth";
 
 /**
  * Get the API base URL based on environment
- * Priority: staging same-origin proxy > VITE_API_URL > local fallback
+ * Priority: explicit API URL > staging API > local fallback
  */
 const getBaseURL = (): string => {
-  // Staging shares a Vercel project/configuration with other environments.
-  // Keep staging API calls on the current origin so the staging-only Vercel
-  // rewrite can proxy them to Railway without affecting production.
+  // Staging is hosted separately from its Railway API. Calling the API
+  // directly avoids relying on a Vercel rewrite that is not part of this app.
   const stagingHosts = new Set([
     "staging.juniorpass.sg",
     "www.staging.juniorpass.sg",
   ]);
 
-  if (stagingHosts.has(window.location.hostname)) {
-    return window.location.origin;
-  }
-
   // 1. Use explicit API URL if provided (for production/staging)
   if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL;
+  }
+
+  if (stagingHosts.has(window.location.hostname)) {
+    return "https://juniorpass-staging.up.railway.app";
   }
 
   // 2. Development mode - use localhost with configurable port
