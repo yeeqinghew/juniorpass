@@ -897,9 +897,7 @@ router.post("/forgot-password", forgotPasswordLimiter, async (req, res) => {
     res.status(200).json({ message: genericMessage });
   } catch (err) {
     console.error("ERROR in /partners/forgot-password:", err.message);
-    res.status(500).json({
-      message: "We couldn't send the reset email. Please try again shortly.",
-    });
+    res.status(500).json({ message: err.message });
   }
 });
 
@@ -958,7 +956,7 @@ router.post("/reset-password", resetPasswordLimiter, async (req, res) => {
     res.status(200).json({ message: "Password updated successfully" });
   } catch (err) {
     console.error("ERROR in /partners/reset-password:", err.message);
-    res.status(500).json({ message: "Unable to reset password. Please try again." });
+    res.status(500).json({ message: err.message });
   }
 });
 
