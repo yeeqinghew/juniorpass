@@ -202,6 +202,21 @@ const Register = () => {
             />
           </div>
 
+          <div className="singpass-login-wrapper">
+            <Button
+              size="large"
+              className="singpass-login-button"
+              onClick={() => toast("Singpass registration is coming soon.")}
+            >
+              <span className="singpass-button-text">Register with</span>
+              <img
+                src="https://res.cloudinary.com/dapnjtaoz/image/upload/v1797431667/singpass_logo_white_ialflf.svg"
+                alt="Singpass"
+                className="singpass-logo"
+              />
+            </Button>
+          </div>
+
           <Divider className="register-divider">
             <Text className="divider-text">or register with email</Text>
           </Divider>

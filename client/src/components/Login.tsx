@@ -122,6 +122,21 @@ const Login = () => {
             />
           </div>
 
+          <div className="singpass-login-wrapper">
+            <Button
+              size="large"
+              className="singpass-login-button"
+              onClick={() => toast("Singpass sign-in is coming soon.")}
+            >
+              <span className="singpass-button-text">Login with</span>
+              <img
+                src="https://res.cloudinary.com/dapnjtaoz/image/upload/v1797431667/singpass_logo_white_ialflf.svg"
+                alt="Singpass"
+                className="singpass-logo"
+              />
+            </Button>
+          </div>
+
           <Divider className="login-divider">
             <Text className="divider-text">or continue with email</Text>
           </Divider>

@@ -181,6 +181,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-direction: row;
+  gap: 0.375rem;
   width: 72px;
   height: 72px;
   background: var(--gradient-blue);
@@ -226,6 +228,67 @@
 .google-login-wrapper > div {
   display: flex;
   justify-content: center;
+}
+
+.singpass-login-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.singpass-login-button.ant-btn,
+.singpass-login-button.ant-btn:not(:disabled):not(.ant-btn-disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 48px;
+  padding: 0.75rem 1em;
+  border: 0 !important;
+  border-radius: 6px;
+  background-color: var(--singpass-button-default) !important;
+  color: var(--text-white) !important;
+  font-family: var(--font-family);
+  font-size: 1rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.5rem;
+  white-space: pre;
+}
+
+.singpass-login-button.ant-btn:hover,
+.singpass-login-button.ant-btn:not(:disabled):not(.ant-btn-disabled):hover {
+  background-color: var(--singpass-button-hover) !important;
+  color: var(--text-white) !important;
+}
+
+.singpass-login-button.ant-btn:active,
+.singpass-login-button.ant-btn:not(:disabled):not(.ant-btn-disabled):active {
+  background-color: var(--singpass-button-active) !important;
+  color: var(--text-white) !important;
+}
+
+.singpass-button-text {
+  display: block;
+  line-height: 1;
+}
+
+.singpass-logo {
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  height: 1rem;
+  object-fit: contain;
+  transform: translateY(var(--singpass-wordmark-optical-offset));
+}
+
+.singpass-login-help {
+  display: block;
+  margin-top: var(--spacing-sm);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
 }
 
 /* Divider */
