@@ -181,6 +181,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-direction: row;
+  gap: 0.375rem;
   width: 72px;
   height: 72px;
   background: var(--gradient-blue);
@@ -226,6 +228,44 @@
 .google-login-wrapper > div {
   display: flex;
   justify-content: center;
+}
+
+.singpass-login-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.singpass-login-button {
+  display: block;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 0.15s ease;
+}
+
+.singpass-login-button:hover {
+  opacity: 0.85;
+}
+
+.singpass-login-button:active {
+  opacity: 0.7;
+}
+
+.singpass-button-img {
+  display: block;
+  height: 40px;
+  width: auto;
+}
+
+@media (max-width: 768px) {
+  .singpass-button-img {
+    height: 44px;
+  }
 }
 
 /* Divider */
