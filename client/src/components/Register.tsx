@@ -203,18 +203,16 @@ const Register = () => {
           </div>
 
           <div className="singpass-login-wrapper">
-            <Button
-              size="large"
+            <button
               className="singpass-login-button"
               onClick={() => toast("Singpass registration is coming soon.")}
             >
-              <span className="singpass-button-text">Register with</span>
               <img
-                src="https://res.cloudinary.com/dapnjtaoz/image/upload/v1797431667/singpass_logo_white_ialflf.svg"
-                alt="Singpass"
-                className="singpass-logo"
+                src="https://res.cloudinary.com/dapnjtaoz/image/upload/v1797472835/register_with_singpass_white_with_outline_cywpfa.svg"
+                alt="Register with Singpass"
+                className="singpass-button-img"
               />
-            </Button>
+            </button>
           </div>
 
           <Divider className="register-divider">

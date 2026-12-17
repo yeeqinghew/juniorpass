@@ -18,10 +18,6 @@
   --accent-gold-dark: #b8941f;
 
   /* Singpass sign-in action */
-  --singpass-button-default: #f4333d;
-  --singpass-button-hover: #b0262d;
-  --singpass-button-active: #801e23;
-  --singpass-wordmark-optical-offset: 2px;
 
   /* Form focus is intentionally quieter than primary actions. */
   --input-focus-border: #c8aeb9;
