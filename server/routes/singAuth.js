@@ -142,9 +142,8 @@ async function getOidcConfiguration() {
   oidcConfigurationPromise ??= (async () => {
     const oidc = await getOidcModule();
     const signingJwk = parsePrivateJwk("SINGPASS_SIG_PRIVATE_KEY");
-    const encryptionKey = await importEncryptionKey(
-      parsePrivateJwk("SINGPASS_ENC_PRIVATE_KEY"),
-    );
+    const encryptionJwk = parsePrivateJwk("SINGPASS_ENC_PRIVATE_KEY");
+    const encryptionKey = await importEncryptionKey(encryptionJwk);
     const configuration = await oidc.discovery(
       new URL(getRequiredEnvironment("SINGPASS_ISSUER_URL")),
       getRequiredEnvironment("SINGPASS_MYINFO_CLIENT_ID"),
@@ -155,7 +154,11 @@ async function getOidcConfiguration() {
     oidc.enableDecryptingResponses(
       configuration,
       ["A256GCM", "A256CBC-HS512"],
-      encryptionKey,
+      {
+        key: encryptionKey,
+        alg: encryptionJwk.alg,
+        kid: encryptionJwk.kid,
+      },
     );
     return { oidc, configuration };
   })();
