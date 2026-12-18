@@ -24,7 +24,8 @@ function getRequiredEnvironment(name) {
 function parsePrivateJwk(name) {
   try {
     const jwk = JSON.parse(getRequiredEnvironment(name));
-    if (!jwk.kty || !jwk.crv || !jwk.d) throw new Error("must be a private EC JWK");
+    if (!jwk.kty || !jwk.crv || !jwk.d)
+      throw new Error("must be a private EC JWK");
     return jwk;
   } catch (error) {
     throw new Error(`Invalid ${name}: ${error.message}`);
@@ -69,15 +70,21 @@ async function createClientAssertionAuthentication(jwk) {
 
 async function importEncryptionKey(jwk) {
   return webcrypto.subtle.importKey(
-    "jwk", jwk, { name: "ECDH", namedCurve: jwk.crv }, false, ["deriveKey", "deriveBits"],
+    "jwk",
+    jwk,
+    { name: "ECDH", namedCurve: jwk.crv },
+    false,
+    ["deriveKey", "deriveBits"],
   );
 }
 
 async function getOidcConfiguration() {
   oidcConfigurationPromise ??= (async () => {
     const oidc = await getOidcModule();
-    const signingJwk = parsePrivateJwk("SINGPASS_SIC_PRIVATE_KEY");
-    const encryptionKey = await importEncryptionKey(parsePrivateJwk("SINGPASS_ENC_PRIVATE_KEY"));
+    const signingJwk = parsePrivateJwk("SINGPASS_SIG_PRIVATE_KEY");
+    const encryptionKey = await importEncryptionKey(
+      parsePrivateJwk("SINGPASS_ENC_PRIVATE_KEY"),
+    );
     const configuration = await oidc.discovery(
       new URL(getRequiredEnvironment("SINGPASS_ISSUER_URL")),
       getRequiredEnvironment("SINGPASS_CLIENT_ID"),
@@ -110,8 +117,20 @@ async function serializeDpopKeyPair(keyPair) {
 async function restoreDpopKeyPair(keyPair) {
   const algorithm = { name: "ECDSA", namedCurve: keyPair.privateKey.crv };
   return {
-    privateKey: await webcrypto.subtle.importKey("jwk", keyPair.privateKey, algorithm, true, ["sign"]),
-    publicKey: await webcrypto.subtle.importKey("jwk", keyPair.publicKey, algorithm, true, ["verify"]),
+    privateKey: await webcrypto.subtle.importKey(
+      "jwk",
+      keyPair.privateKey,
+      algorithm,
+      true,
+      ["sign"],
+    ),
+    publicKey: await webcrypto.subtle.importKey(
+      "jwk",
+      keyPair.publicKey,
+      algorithm,
+      true,
+      ["verify"],
+    ),
   };
 }
 
@@ -182,7 +201,9 @@ router.get("/", async (req, res) => {
     const codeChallenge = await oidc.calculatePKCECodeChallenge(codeVerifier);
     const nonce = oidc.randomNonce();
     const state = oidc.randomState();
-    const dpopKeyPair = await oidc.randomDPoPKeyPair("ES256", { extractable: true });
+    const dpopKeyPair = await oidc.randomDPoPKeyPair("ES256", {
+      extractable: true,
+    });
 
     await saveTransaction(state, {
       codeVerifier,
@@ -206,18 +227,28 @@ router.get("/", async (req, res) => {
 
     return res.redirect(302, authorizationUrl.href);
   } catch (error) {
-    console.error("Unable to start Singpass registration:", await describeSingpassError(error));
-    return res.redirect(302, frontendUrl("/register", { singpass_error: "unavailable" }));
+    console.error(
+      "Unable to start Singpass registration:",
+      await describeSingpassError(error),
+    );
+    return res.redirect(
+      302,
+      frontendUrl("/register", { singpass_error: "unavailable" }),
+    );
   }
 });
 
 router.get("/callback", async (req, res) => {
   try {
     const transaction = await consumeTransaction(req.query.state);
-    if (!transaction) throw new Error("Registration request is invalid or expired");
+    if (!transaction)
+      throw new Error("Registration request is invalid or expired");
 
     if (req.query.error) {
-      return res.redirect(302, frontendUrl("/register", { singpass_error: "cancelled" }));
+      return res.redirect(
+        302,
+        frontendUrl("/register", { singpass_error: "cancelled" }),
+      );
     }
 
     const { oidc, configuration } = await getOidcConfiguration();
@@ -250,7 +281,10 @@ router.get("/callback", async (req, res) => {
     const phoneNumber = getPhoneNumber(userInfo);
 
     if (!name || !email) {
-      return res.redirect(302, frontendUrl("/register", { singpass_error: "missing_profile" }));
+      return res.redirect(
+        302,
+        frontendUrl("/register", { singpass_error: "missing_profile" }),
+      );
     }
 
     const existingIdentity = await pool.query(
@@ -258,7 +292,10 @@ router.get("/callback", async (req, res) => {
       [claims.sub],
     );
     if (existingIdentity.rowCount > 0) {
-      return res.redirect(302, frontendUrl("/login", { singpass_error: "already_registered" }));
+      return res.redirect(
+        302,
+        frontendUrl("/login", { singpass_error: "already_registered" }),
+      );
     }
 
     const existingEmail = await pool.query(
@@ -266,7 +303,10 @@ router.get("/callback", async (req, res) => {
       [email],
     );
     if (existingEmail.rowCount > 0) {
-      return res.redirect(302, frontendUrl("/register", { singpass_error: "email_in_use" }));
+      return res.redirect(
+        302,
+        frontendUrl("/register", { singpass_error: "email_in_use" }),
+      );
     }
 
     const dbClient = await pool.connect();
@@ -279,7 +319,9 @@ router.get("/callback", async (req, res) => {
         [name, email, phoneNumber, claims.sub],
       );
       const userId = newUser.rows[0].user_id;
-      await dbClient.query("INSERT INTO parents (parent_id) VALUES ($1)", [userId]);
+      await dbClient.query("INSERT INTO parents (parent_id) VALUES ($1)", [
+        userId,
+      ]);
       await dbClient.query("COMMIT");
 
       const referralCode = await generateReferralCode(userId);
@@ -297,7 +339,10 @@ router.get("/callback", async (req, res) => {
     }
   } catch (error) {
     console.error("Singpass registration callback failed:", error.message);
-    return res.redirect(302, frontendUrl("/register", { singpass_error: "failed" }));
+    return res.redirect(
+      302,
+      frontendUrl("/register", { singpass_error: "failed" }),
+    );
   }
 });
 
