@@ -120,7 +120,7 @@ apiRouter.get("/ready", async (req, res) => {
 // Singpass JWKS endpoint - exposes only the registered public JWKs.
 app.get("/.well-known/jwks.json", (req, res) => {
   try {
-    const signingKey = JSON.parse(process.env.SINGPASS_SIC_PUBLIC_KEY || "{}");
+    const signingKey = JSON.parse(process.env.SINGPASS_SIG_PUBLIC_KEY || "{}");
     const encryptionKey = JSON.parse(process.env.SINGPASS_ENC_PUBLIC_KEY || "{}");
     const keys = [signingKey, encryptionKey];
 
