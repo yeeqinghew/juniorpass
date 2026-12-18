@@ -76,6 +76,7 @@ app.use((req, res, next) => {
 // ROUTES
 const apiRouter = express.Router();
 
+apiRouter.use("/auth/register/singpass", require("./routes/singAuth"));
 apiRouter.use("/auth", require("./routes/jwtAuth"));
 apiRouter.use("/admins", require("./routes/admins"));
 apiRouter.use("/partners", require("./routes/partners"));
@@ -114,20 +115,33 @@ apiRouter.get("/ready", async (req, res) => {
   });
 });
 
-// Singpass JWKS endpoint - exposes public keys derived from from env vars SINGPASS_SIC_PUBLIC_KEY and SINGPASS_ENC_PUBLIC_KEY
+// Singpass JWKS endpoint - exposes only the registered public JWKs.
 app.get("/.well-known/jwks.json", (req, res) => {
-  const sigPriv = JSON.parse(process.env.SINGPASS_SIC_PRIVATE_KEY || "{}");
-  const encPriv = JSON.parse(process.env.SINGPASS_ENC_PRIVATE_KEY || "{}");
+  try {
+    const signingKey = JSON.parse(process.env.SINGPASS_SIC_PUBLIC_KEY || "{}");
+    const encryptionKey = JSON.parse(process.env.SINGPASS_ENC_PUBLIC_KEY || "{}");
+    const keys = [signingKey, encryptionKey];
 
-  if (!sigPriv || !encPriv) {
-    return res.status(500).json({ error: "Missing SINGPASS public keys" });
+    if (
+      keys.some(
+        (key) =>
+          key.kty !== "EC" ||
+          !key.kid ||
+          !key.use ||
+          !key.crv ||
+          !key.x ||
+          !key.y ||
+          key.d,
+      )
+    ) {
+      throw new Error("Missing or invalid public JWK");
+    }
+
+    res.set("Cache-Control", "public, max-age=3600");
+    return res.json({ keys });
+  } catch (error) {
+    return res.status(500).json({ error: "Singpass JWKS is not configured" });
   }
-
-  const { d: _s, ...sigPub } = sigPriv;
-  const { d: _e, ...encPub } = encPriv;
-
-  res.set("Cache-Control", "public, max-age=3600"); // Cache for 1 hour
-  res.json({ keys: [sigPub, encPub] });
 });
 
 // Keep direct Railway endpoints working while also accepting Vercel's /api proxy.

@@ -48,7 +48,7 @@ $$
 LANGUAGE plpgsql;
 
 CREATE TYPE user_types AS ENUM ('parent', 'child');
-CREATE TYPE methods AS ENUM('email', 'gmail');
+CREATE TYPE methods AS ENUM('email', 'gmail', 'singpass');
 CREATE TYPE genders AS ENUM('M', 'F');
 CREATE TYPE categories AS ENUM('Sports', 'Music');
 CREATE TYPE package_types AS ENUM('trial', 'pay-as-you-go', 'short-term', 'full-term');
@@ -64,6 +64,7 @@ CREATE TABLE users (
     phone_number VARCHAR(8) UNIQUE,
     user_type user_types,
     method methods NOT NULL DEFAULT 'email', -- login method used
+    singpass_sub VARCHAR(255) UNIQUE,
     credit INTEGER NOT NULL DEFAULT 0,
     credit_expires_at TIMESTAMPTZ,
     display_picture VARCHAR(255),

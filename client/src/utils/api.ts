@@ -4,7 +4,6 @@
  */
 import { AUTH_ROLES } from "../constants/auth";
 
-
 /**
  * Get the API base URL based on environment
  * Priority: explicit API URL > staging API > local fallback
@@ -101,6 +100,7 @@ export const API_ENDPOINTS = {
   LOGIN: "/auth/login",
   REGISTER: "/auth/register",
   GOOGLE_LOGIN: "/auth/login/google",
+  SINGPASS_REGISTER: "/auth/register/singpass",
   VERIFY_OTP: "/auth/verify-otp",
   SEND_OTP: "/auth/send-otp",
   CHECK_EMAIL: "/auth/check-email",
@@ -134,12 +134,14 @@ export const API_ENDPOINTS = {
   CREATE_REVIEW: "/reviews",
   UPDATE_REVIEW: (reviewId: EndpointId) => `/reviews/${reviewId}`,
   DELETE_REVIEW: (reviewId: EndpointId) => `/reviews/${reviewId}`,
-  GET_LISTING_REVIEWS: (listingId: EndpointId) => `/reviews/listing/${listingId}`,
+  GET_LISTING_REVIEWS: (listingId: EndpointId) =>
+    `/reviews/listing/${listingId}`,
   GET_ELIGIBLE_PROMOTION: (scheduleId: EndpointId, packageType: string) =>
     `/promotions/eligible/${scheduleId}/${packageType}`,
 
   // Customer documents
-  GET_BOOKING_CONFIRMATION: (bookingId: EndpointId) => `/documents/bookings/${bookingId}`,
+  GET_BOOKING_CONFIRMATION: (bookingId: EndpointId) =>
+    `/documents/bookings/${bookingId}`,
   EMAIL_BOOKING_CONFIRMATION: (bookingId: EndpointId) =>
     `/documents/bookings/${bookingId}/email`,
   GET_PAYMENT_RECEIPT: (paymentRequestId: EndpointId) =>
@@ -171,8 +173,10 @@ export const API_ENDPOINTS = {
   INIT_PAYMENT: "/payment/init",
   GET_TOPUP_OPTIONS: "/payment/topup-options",
   DISMISS_TOPUP_PROMPT: "/payment/topup-prompt/dismiss",
-  PAYMENT_STATUS: (referenceNumber: EndpointId) => `/payment/status/${referenceNumber}`,
-  PAYMENT_VERIFY: (referenceNumber: EndpointId) => `/payment/verify/${referenceNumber}`,
+  PAYMENT_STATUS: (referenceNumber: EndpointId) =>
+    `/payment/status/${referenceNumber}`,
+  PAYMENT_VERIFY: (referenceNumber: EndpointId) =>
+    `/payment/verify/${referenceNumber}`,
 
   // Referrals
   GET_REFERRAL_CODE: "/referrals/code",

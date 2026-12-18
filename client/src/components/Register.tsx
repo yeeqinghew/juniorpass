@@ -14,7 +14,7 @@ import { Button, Form, Input, Typography, Divider, Card, Alert } from "antd";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import { GoogleLogin } from "@react-oauth/google";
-import { fetchWithAuth, API_ENDPOINTS } from "../utils/api";
+import getBaseURL, { fetchWithAuth, API_ENDPOINTS } from "../utils/api";
 import { strongPasswordRule } from "../utils/passwordValidation";
 import useHandleLogin from "../hooks/useHandleLogin";
 import usePageScrollLock from "../hooks/usePageScrollLock";
@@ -156,6 +156,10 @@ const Register = () => {
     }
   };
 
+  const startSingpassRegistration = (): void => {
+    window.location.assign(`${getBaseURL()}${API_ENDPOINTS.SINGPASS_REGISTER}`);
+  };
+
   return (
     <section className="register-page">
       <div className="register-container">
@@ -205,7 +209,7 @@ const Register = () => {
           <div className="singpass-login-wrapper">
             <button
               className="singpass-login-button"
-              onClick={() => toast("Singpass registration is coming soon.")}
+              onClick={startSingpassRegistration}
             >
               <img
                 src="https://res.cloudinary.com/dapnjtaoz/image/upload/v1797472835/register_with_singpass_white_with_outline_cywpfa.svg"
