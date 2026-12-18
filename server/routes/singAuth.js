@@ -42,6 +42,66 @@ async function getJoseModule() {
   return joseModulePromise;
 }
 
+function readJwtPart(jwt, index) {
+  const part = jwt?.split(".")[index];
+  if (!part) return null;
+
+  try {
+    return JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function getSafeJwtDetails(jwt) {
+  const header = readJwtPart(jwt, 0);
+  const payload = readJwtPart(jwt, 1);
+  if (!header || !payload) return null;
+
+  return {
+    header: { alg: header.alg, typ: header.typ, kid: header.kid },
+    payload: {
+      iss: payload.iss,
+      sub: payload.sub,
+      aud: payload.aud,
+      htm: payload.htm,
+      htu: payload.htu,
+      hasCode: Object.hasOwn(payload, "code"),
+    },
+  };
+}
+
+async function singpassFetch(input, init) {
+  const response = await fetch(input, init);
+  const url = input instanceof Request ? input.url : input.toString();
+
+  if (!response.ok && new URL(url).pathname === "/fapi/par") {
+    const body = new URLSearchParams(init?.body);
+    const headers = new Headers(init?.headers);
+    let responseBody = "";
+    try {
+      responseBody = (await response.clone().text()).slice(0, 1_000);
+    } catch {
+      // The response status and request metadata remain useful.
+    }
+
+    console.error(
+      "Singpass PAR diagnostic:",
+      JSON.stringify({
+        status: response.status,
+        responseBody,
+        requestParameters: [...body.keys()].filter(
+          (key) => key !== "client_assertion",
+        ),
+        dpop: getSafeJwtDetails(headers.get("dpop")),
+        clientAssertion: getSafeJwtDetails(body.get("client_assertion")),
+      }),
+    );
+  }
+
+  return response;
+}
+
 async function createClientAssertionAuthentication(jwk) {
   const { SignJWT, importJWK } = await getJoseModule();
   const signingKey = await importJWK(jwk, "ES256");
@@ -87,9 +147,10 @@ async function getOidcConfiguration() {
     );
     const configuration = await oidc.discovery(
       new URL(getRequiredEnvironment("SINGPASS_ISSUER_URL")),
-      getRequiredEnvironment("SINGPASS_CLIENT_ID"),
+      getRequiredEnvironment("SINGPASS_MYINFO_CLIENT_ID"),
       undefined,
       await createClientAssertionAuthentication(signingJwk),
+      { [oidc.customFetch]: singpassFetch },
     );
     oidc.enableDecryptingResponses(
       configuration,
@@ -215,12 +276,13 @@ router.get("/", async (req, res) => {
       configuration,
       {
         response_type: "code",
+        scope:
+          process.env.SINGPASS_MYINFO_REGISTRATION_SCOPES || DEFAULT_SCOPES,
+        state,
+        nonce,
         redirect_uri: getRequiredEnvironment("SINGPASS_REDIRECT_URI"),
         code_challenge_method: "S256",
         code_challenge: codeChallenge,
-        nonce,
-        state,
-        scope: process.env.SINGPASS_REGISTRATION_SCOPES || DEFAULT_SCOPES,
       },
       { DPoP: oidc.getDPoPHandle(configuration, dpopKeyPair) },
     );
