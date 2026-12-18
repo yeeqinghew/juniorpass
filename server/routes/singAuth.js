@@ -4,6 +4,7 @@ const pool = require("../db");
 const redisClient = require("../utils/redisClient");
 const { AUTH_ROLES } = require("../constants/auth");
 const { issueAuthSession } = require("../utils/authSession");
+const { getCookieOptions } = require("../utils/authCookies");
 const { generateReferralCode } = require("../utils/referralGenerator");
 
 const router = express.Router();
@@ -14,6 +15,10 @@ const DEFAULT_SCOPES = "openid name email mobileno user.identity";
 let oidcModulePromise;
 let oidcConfigurationPromise;
 let joseModulePromise;
+
+function logSingpassRegistration(event, details = {}) {
+  console.info("Singpass registration trace:", JSON.stringify({ event, ...details }));
+}
 
 function getRequiredEnvironment(name) {
   const value = process.env[name]?.trim();
@@ -310,8 +315,10 @@ router.get("/callback", async (req, res) => {
     const transaction = await consumeTransaction(req.query.state);
     if (!transaction)
       throw new Error("Registration request is invalid or expired");
+    logSingpassRegistration("transaction_consumed");
 
     if (req.query.error) {
+      logSingpassRegistration("provider_cancelled", { error: req.query.error });
       return res.redirect(
         302,
         frontendUrl("/register", { singpass_error: "cancelled" }),
@@ -336,6 +343,7 @@ router.get("/callback", async (req, res) => {
     if (!claims?.sub || !tokens.access_token) {
       throw new Error("Singpass did not return a verified identity");
     }
+    logSingpassRegistration("token_exchange_complete");
 
     const userInfo = await oidc.fetchUserInfo(
       configuration,
@@ -346,8 +354,14 @@ router.get("/callback", async (req, res) => {
     const name = getPersonValue(userInfo, "name");
     const email = getPersonValue(userInfo, "email")?.toLowerCase();
     const phoneNumber = getPhoneNumber(userInfo);
+    logSingpassRegistration("userinfo_received", {
+      hasName: Boolean(name),
+      hasEmail: Boolean(email),
+      hasPhoneNumber: Boolean(phoneNumber),
+    });
 
     if (!name || !email) {
+      logSingpassRegistration("profile_missing_required_attributes");
       return res.redirect(
         302,
         frontendUrl("/register", { singpass_error: "missing_profile" }),
@@ -359,6 +373,7 @@ router.get("/callback", async (req, res) => {
       [claims.sub],
     );
     if (existingIdentity.rowCount > 0) {
+      logSingpassRegistration("existing_identity");
       return res.redirect(
         302,
         frontendUrl("/login", { singpass_error: "already_registered" }),
@@ -370,6 +385,7 @@ router.get("/callback", async (req, res) => {
       [email],
     );
     if (existingEmail.rowCount > 0) {
+      logSingpassRegistration("existing_email");
       return res.redirect(
         302,
         frontendUrl("/register", { singpass_error: "email_in_use" }),
@@ -390,12 +406,17 @@ router.get("/callback", async (req, res) => {
         userId,
       ]);
       await dbClient.query("COMMIT");
+      logSingpassRegistration("user_created");
 
       const referralCode = await generateReferralCode(userId);
       issueAuthSession(res, userId, AUTH_ROLES.USER, {
         newUser: true,
         user_id: userId,
         referralCode,
+      });
+      logSingpassRegistration("session_issued", {
+        cookieAttached: Boolean(res.getHeader("set-cookie")),
+        cookieOptions: getCookieOptions({ role: AUTH_ROLES.USER }),
       });
       return res.redirect(302, frontendUrl("/profile"));
     } catch (error) {
@@ -405,6 +426,10 @@ router.get("/callback", async (req, res) => {
       dbClient.release();
     }
   } catch (error) {
+    logSingpassRegistration("callback_failed", {
+      errorName: error.name,
+      errorMessage: error.message,
+    });
     console.error("Singpass registration callback failed:", error.message);
     return res.redirect(
       302,
