@@ -74,8 +74,9 @@ function getSafeJwtDetails(jwt) {
 async function singpassFetch(input, init) {
   const response = await fetch(input, init);
   const url = input instanceof Request ? input.url : input.toString();
+  const endpoint = new URL(url).pathname;
 
-  if (!response.ok && new URL(url).pathname === "/fapi/par") {
+  if (!response.ok && endpoint.startsWith("/fapi/")) {
     const body = new URLSearchParams(init?.body);
     const headers = new Headers(init?.headers);
     let responseBody = "";
@@ -86,8 +87,9 @@ async function singpassFetch(input, init) {
     }
 
     console.error(
-      "Singpass PAR diagnostic:",
+      "Singpass API diagnostic:",
       JSON.stringify({
+        endpoint,
         status: response.status,
         responseBody,
         requestParameters: [...body.keys()].filter(
