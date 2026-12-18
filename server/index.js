@@ -14,16 +14,14 @@ const app = express();
 
 // Trust proxy - required for Railway/Heroku/etc. to properly read X-Forwarded-* headers
 // This is necessary for rate limiting, IP detection, and proper HTTPS detection
-app.set('trust proxy', 1);
+app.set("trust proxy", 1);
 
 // middleware
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
-const isDevelopment = !["production", "staging"].includes(
-  process.env.NODE_ENV,
-);
+const isDevelopment = !["production", "staging"].includes(process.env.NODE_ENV);
 const isLocalOrigin = (origin) =>
   /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
@@ -116,6 +114,22 @@ apiRouter.get("/ready", async (req, res) => {
   });
 });
 
+// Singpass JWKS endpoint - exposes public keys derived from from env vars SINGPASS_SIC_PUBLIC_KEY and SINGPASS_ENC_PUBLIC_KEY
+app.get("/.well-known/jwks.json", (req, res) => {
+  const sigPriv = JSON.parse(process.env.SINGPASS_SIC_PRIVATE_KEY || "{}");
+  const encPriv = JSON.parse(process.env.SINGPASS_ENC_PRIVATE_KEY || "{}");
+
+  if (!sigPriv || !encPriv) {
+    return res.status(500).json({ error: "Missing SINGPASS public keys" });
+  }
+
+  const { d: _s, ...sigPub } = sigPriv;
+  const { d: _e, ...encPub } = encPriv;
+
+  res.set("Cache-Control", "public, max-age=3600"); // Cache for 1 hour
+  res.json({ keys: [sigPub, encPub] });
+});
+
 // Keep direct Railway endpoints working while also accepting Vercel's /api proxy.
 app.use(apiRouter);
 app.use("/api", apiRouter);
@@ -150,7 +164,9 @@ const {
 let stopReferralRewardScheduler = () => {};
 
 if (shouldRunReferralRewards(process.env)) {
-  stopReferralRewardScheduler = startReferralRewardScheduler({ env: process.env });
+  stopReferralRewardScheduler = startReferralRewardScheduler({
+    env: process.env,
+  });
 }
 
 // Properly handle shutdown
