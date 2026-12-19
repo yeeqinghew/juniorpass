@@ -29,7 +29,7 @@ import ResetPassword from "../components/ResetPassword";
 import Notifications from "../components/Notifications";
 import NotFound from "../components/NotFound";
 import FirstTopupPromotionPrompt from "../components/FirstTopupPromotionPrompt";
-import SingpassRegistrationComplete from "../components/SingpassRegistrationComplete";
+import SingpassComplete from "../components/SingpassComplete";
 
 const { Title, Text } = Typography;
 
@@ -208,7 +208,7 @@ const Routers = () => {
           <Route path="/verify-otp" element={<VerifyOTP />} />
           <Route
             path="/auth/singpass/complete"
-            element={<SingpassRegistrationComplete />}
+            element={<SingpassComplete />}
           />
 
           <Route element={<AuthenticatedRoute />}>

@@ -1,8 +1,6 @@
 const express = require("express");
 const pool = require("../db");
 const redisClient = require("../utils/redisClient");
-const { AUTH_ROLES } = require("../constants/auth");
-const { issueAuthSession } = require("../utils/authSession");
 const {
   describeSingpassError,
   getRequiredEnvironment,
@@ -10,6 +8,10 @@ const {
   restoreDpopKeyPair,
   serializeDpopKeyPair,
 } = require("../utils/singpassOidc");
+const {
+  HANDOFF_TTL_SECONDS,
+  createSessionHandoff,
+} = require("../utils/singpassSessionHandoff");
 
 const router = express.Router();
 const TRANSACTION_PREFIX = "singpass:login:";
@@ -158,11 +160,14 @@ router.get("/callback", async (req, res) => {
       );
     }
 
-    issueAuthSession(res, user.rows[0].user_id, AUTH_ROLES.USER);
-    logSingpassLogin("session_issued", {
-      cookieAttached: Boolean(res.getHeader("set-cookie")),
+    const ticket = await createSessionHandoff(user.rows[0].user_id);
+    logSingpassLogin("session_handoff_issued", {
+      ttlSeconds: HANDOFF_TTL_SECONDS,
     });
-    return res.redirect(302, frontendUrl("/profile"));
+    return res.redirect(
+      302,
+      `${frontendUrl("/auth/singpass/complete")}#ticket=${encodeURIComponent(ticket)}&flow=login`,
+    );
   } catch (error) {
     logSingpassLogin("callback_failed", {
       errorName: error.name,

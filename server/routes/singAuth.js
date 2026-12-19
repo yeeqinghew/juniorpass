@@ -2,16 +2,15 @@ const express = require("express");
 const { webcrypto, randomUUID } = require("crypto");
 const pool = require("../db");
 const redisClient = require("../utils/redisClient");
-const { AUTH_ROLES } = require("../constants/auth");
-const { issueAuthSession } = require("../utils/authSession");
-const { getCookieOptions } = require("../utils/authCookies");
 const { generateReferralCode } = require("../utils/referralGenerator");
+const {
+  HANDOFF_TTL_SECONDS,
+  createSessionHandoff,
+} = require("../utils/singpassSessionHandoff");
 
 const router = express.Router();
 const TRANSACTION_TTL_SECONDS = 10 * 60;
 const TRANSACTION_PREFIX = "singpass:registration:";
-const SESSION_HANDOFF_TTL_SECONDS = 60;
-const SESSION_HANDOFF_PREFIX = "singpass:registration:session:";
 const DEFAULT_SCOPES = "openid name email mobileno user.identity";
 
 let oidcModulePromise;
@@ -230,23 +229,6 @@ async function consumeTransaction(state) {
   return serialized ? JSON.parse(serialized) : null;
 }
 
-async function saveSessionHandoff(ticket, userId) {
-  await redisClient.set(
-    `${SESSION_HANDOFF_PREFIX}${ticket}`,
-    JSON.stringify({ userId }),
-    "EX",
-    SESSION_HANDOFF_TTL_SECONDS,
-  );
-}
-
-async function consumeSessionHandoff(ticket) {
-  if (!ticket) return null;
-  const key = `${SESSION_HANDOFF_PREFIX}${ticket}`;
-  const result = await redisClient.multi().get(key).del(key).exec();
-  const serialized = result?.[0]?.[1];
-  return serialized ? JSON.parse(serialized) : null;
-}
-
 function frontendUrl(pathname, parameters = {}) {
   const url = new URL(getRequiredEnvironment("FRONTEND_URL"));
   url.pathname = pathname;
@@ -257,14 +239,13 @@ function frontendUrl(pathname, parameters = {}) {
 }
 
 async function redirectToFrontendSession(res, userId) {
-  const ticket = randomUUID();
-  await saveSessionHandoff(ticket, userId);
+  const ticket = await createSessionHandoff(userId);
   logSingpassRegistration("session_handoff_issued", {
-    ttlSeconds: SESSION_HANDOFF_TTL_SECONDS,
+    ttlSeconds: HANDOFF_TTL_SECONDS,
   });
   return res.redirect(
     302,
-    `${frontendUrl("/auth/singpass/complete")}#ticket=${encodeURIComponent(ticket)}`,
+    `${frontendUrl("/auth/singpass/complete")}#ticket=${encodeURIComponent(ticket)}&flow=register`,
   );
 }
 
@@ -457,28 +438,6 @@ router.get("/callback", async (req, res) => {
       frontendUrl("/register", { singpass_error: "failed" }),
     );
   }
-});
-
-router.post("/session", async (req, res) => {
-  const ticket = req.body?.ticket;
-  if (typeof ticket !== "string" || !/^[0-9a-f-]{36}$/i.test(ticket)) {
-    return res.status(400).json({ error: "Invalid registration session" });
-  }
-
-  const handoff = await consumeSessionHandoff(ticket);
-  if (!handoff?.userId) {
-    return res.status(400).json({ error: "Registration session expired" });
-  }
-
-  const response = issueAuthSession(res, handoff.userId, AUTH_ROLES.USER, {
-    newUser: true,
-    user_id: handoff.userId,
-  });
-  logSingpassRegistration("session_issued", {
-    cookieAttached: Boolean(res.getHeader("set-cookie")),
-    cookieOptions: getCookieOptions({ role: AUTH_ROLES.USER }),
-  });
-  return res.status(200).json(response);
 });
 
 module.exports = router;
