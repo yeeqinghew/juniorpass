@@ -73,6 +73,7 @@ router.get("/partners/singpass/verify", authorization, async (req, res) => {
     const { oidc, configuration } = await getSingpassConfiguration(
       "CORPPASS_MYINFO_BUSINESS_CLIENT_ID",
       "CORPPASS_ISSUER_URL",
+      { logAllProviderFailures: true },
     );
     const codeVerifier = oidc.randomPKCECodeVerifier();
     const codeChallenge = await oidc.calculatePKCECodeChallenge(codeVerifier);
@@ -138,6 +139,7 @@ async function handleCallback(req, res) {
     const { oidc, configuration } = await getSingpassConfiguration(
       "CORPPASS_MYINFO_BUSINESS_CLIENT_ID",
       "CORPPASS_ISSUER_URL",
+      { logAllProviderFailures: true },
     );
     const dpopKeyPair = await restoreDpopKeyPair(transaction.dpopKeyPair);
     const dpop = oidc.getDPoPHandle(configuration, dpopKeyPair);

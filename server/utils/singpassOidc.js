@@ -67,37 +67,39 @@ function getSafeJwtDetails(jwt) {
  * bodies can contain client assertions, so credentials and tokens are never
  * written to application logs.
  */
-async function singpassFetch(input, init) {
-  const response = await fetch(input, init);
-  const url = input instanceof Request ? input.url : input.toString();
-  const endpoint = new URL(url).pathname;
+function createProviderFetch({ logAllFailures = false } = {}) {
+  return async function providerFetch(input, init) {
+    const response = await fetch(input, init);
+    const url = input instanceof Request ? input.url : input.toString();
+    const endpoint = new URL(url).pathname;
 
-  if (!response.ok && endpoint.startsWith("/fapi/")) {
-    const body = new URLSearchParams(init?.body);
-    const headers = new Headers(init?.headers);
-    let responseBody = "";
-    try {
-      responseBody = (await response.clone().text()).slice(0, 1_000);
-    } catch {
-      // The status and safe request metadata remain useful for diagnosis.
+    if (!response.ok && (logAllFailures || endpoint.startsWith("/fapi/"))) {
+      const body = new URLSearchParams(init?.body);
+      const headers = new Headers(init?.headers);
+      let responseBody = "";
+      try {
+        responseBody = (await response.clone().text()).slice(0, 1_000);
+      } catch {
+        // The status and safe request metadata remain useful for diagnosis.
+      }
+
+      console.error(
+        "Singpass API diagnostic:",
+        JSON.stringify({
+          endpoint,
+          status: response.status,
+          responseBody,
+          requestParameters: [...body.keys()].filter(
+            (key) => key !== "client_assertion",
+          ),
+          dpop: getSafeJwtDetails(headers.get("dpop")),
+          clientAssertion: getSafeJwtDetails(body.get("client_assertion")),
+        }),
+      );
     }
 
-    console.error(
-      "Singpass API diagnostic:",
-      JSON.stringify({
-        endpoint,
-        status: response.status,
-        responseBody,
-        requestParameters: [...body.keys()].filter(
-          (key) => key !== "client_assertion",
-        ),
-        dpop: getSafeJwtDetails(headers.get("dpop")),
-        clientAssertion: getSafeJwtDetails(body.get("client_assertion")),
-      }),
-    );
-  }
-
-  return response;
+    return response;
+  };
 }
 
 /**
@@ -155,8 +157,10 @@ async function importEncryptionKey(jwk) {
 async function getSingpassConfiguration(
   clientIdEnvironment,
   issuerEnvironment = "SINGPASS_ISSUER_URL",
+  options = {},
 ) {
-  const configurationKey = `${issuerEnvironment}:${clientIdEnvironment}`;
+  const { logAllProviderFailures = false } = options;
+  const configurationKey = `${issuerEnvironment}:${clientIdEnvironment}:${logAllProviderFailures}`;
   if (!configurationPromises.has(configurationKey)) {
     configurationPromises.set(
       configurationKey,
@@ -170,7 +174,11 @@ async function getSingpassConfiguration(
           getRequiredEnvironment(clientIdEnvironment),
           undefined,
           await createClientAssertionAuthentication(signingJwk),
-          { [oidc.customFetch]: singpassFetch },
+          {
+            [oidc.customFetch]: createProviderFetch({
+              logAllFailures: logAllProviderFailures,
+            }),
+          },
         );
         oidc.enableDecryptingResponses(
           configuration,
