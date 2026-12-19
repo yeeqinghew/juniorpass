@@ -6,13 +6,14 @@ import {
   UserOutlined,
   SafetyOutlined,
   ArrowRightOutlined,
+  LoadingOutlined,
 } from "@ant-design/icons";
 import { Button, Divider, Form, Input, Typography, Card } from "antd";
 import { GoogleLogin } from "@react-oauth/google";
 import { Link, useLocation } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { fetchWithAuth, API_ENDPOINTS } from "../utils/api";
+import getBaseURL, { fetchWithAuth, API_ENDPOINTS } from "../utils/api";
 import useHandleLogin from "../hooks/useHandleLogin";
 import usePageScrollLock from "../hooks/usePageScrollLock";
 import CryptoJS from "crypto-js";
@@ -36,12 +37,38 @@ const Login = () => {
   const from = locationState?.from || "/";
   const fromState = locationState?.fromState;
   const [googleLoading, setGoogleLoading] = useState(false);
-  usePageScrollLock(googleLoading);
+  const [isStartingSingpass, setIsStartingSingpass] = useState(false);
+  const handledSingpassErrorRef = useRef<string | null>(null);
+  usePageScrollLock(googleLoading || isStartingSingpass);
   const { handleResponse, handleGoogleLogin } = useHandleLogin({
     from,
     fromState,
     setLoading: setGoogleLoading,
   });
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const singpassError = params.get("singpass_error");
+    if (!singpassError || handledSingpassErrorRef.current === singpassError) {
+      return;
+    }
+    handledSingpassErrorRef.current = singpassError;
+
+    const messages: Record<string, string> = {
+      cancelled: "Singpass sign-in was cancelled.",
+      not_registered: "This Singpass identity is not registered with Junior Pass.",
+      unavailable: "Singpass sign-in is temporarily unavailable. Please try again.",
+      failed: "Singpass sign-in could not be completed. Please try again.",
+    };
+    toast.error(messages[singpassError] || messages.failed);
+    params.delete("singpass_error");
+    const search = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${location.pathname}${search ? `?${search}` : ""}`,
+    );
+  }, [location.pathname, location.search]);
 
   const handleLogin = async (values: LoginValues): Promise<void> => {
     try {
@@ -67,6 +94,15 @@ const Login = () => {
 
   const errorMessage = (): void => {
     console.error("Google login could not be completed");
+  };
+
+  const startSingpassLogin = (): void => {
+    if (isStartingSingpass) return;
+
+    setIsStartingSingpass(true);
+    window.setTimeout(() => {
+      window.location.assign(`${getBaseURL()}${API_ENDPOINTS.SINGPASS_LOGIN}`);
+    }, 0);
   };
 
   return (
@@ -125,14 +161,28 @@ const Login = () => {
           <div className="singpass-login-wrapper">
             <button
               className="singpass-login-button"
-              onClick={() => toast("Singpass sign-in is coming soon.")}
+              onClick={startSingpassLogin}
+              disabled={isStartingSingpass}
+              aria-busy={isStartingSingpass}
             >
-              <img
-                src="https://res.cloudinary.com/dapnjtaoz/image/upload/v1797472825/log_in_with_singpass_full_white_with_outline_khp5ej.svg"
-                alt="Log in with Singpass"
-                className="singpass-button-img"
-              />
+              {isStartingSingpass ? (
+                <span className="singpass-loading-content">
+                  <LoadingOutlined aria-hidden="true" />
+                  Connecting to Singpass…
+                </span>
+              ) : (
+                <img
+                  src="https://res.cloudinary.com/dapnjtaoz/image/upload/v1797472825/log_in_with_singpass_full_white_with_outline_khp5ej.svg"
+                  alt="Log in with Singpass"
+                  className="singpass-button-img"
+                />
+              )}
             </button>
+            {isStartingSingpass && (
+              <span className="singpass-loading-message" role="status">
+                Redirecting securely…
+              </span>
+            )}
           </div>
 
           <Divider className="login-divider">

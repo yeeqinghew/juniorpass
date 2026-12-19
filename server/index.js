@@ -79,6 +79,7 @@ app.use((req, res, next) => {
 const apiRouter = express.Router();
 
 apiRouter.use("/auth/register/singpass", require("./routes/singAuth"));
+apiRouter.use("/auth/login/singpass", require("./routes/singLogin"));
 apiRouter.use("/auth", require("./routes/jwtAuth"));
 apiRouter.use("/admins", require("./routes/admins"));
 apiRouter.use("/partners", require("./routes/partners"));
@@ -121,7 +122,9 @@ apiRouter.get("/ready", async (req, res) => {
 app.get("/.well-known/jwks.json", (req, res) => {
   try {
     const signingKey = JSON.parse(process.env.SINGPASS_SIG_PUBLIC_KEY || "{}");
-    const encryptionKey = JSON.parse(process.env.SINGPASS_ENC_PUBLIC_KEY || "{}");
+    const encryptionKey = JSON.parse(
+      process.env.SINGPASS_ENC_PUBLIC_KEY || "{}",
+    );
     const keys = [signingKey, encryptionKey];
 
     if (

@@ -256,6 +256,33 @@
   opacity: 0.7;
 }
 
+.singpass-login-button:disabled {
+  cursor: wait;
+  opacity: 0.85;
+}
+
+.singpass-loading-content {
+  align-items: center;
+  background-color: var(--default, #f4333d);
+  border-radius: 6px;
+  color: #fff;
+  display: inline-flex;
+  font-size: 0.875rem;
+  font-weight: 700;
+  gap: 0.5rem;
+  justify-content: center;
+  min-height: 40px;
+  min-width: 240px;
+  padding: 0.5rem 1rem;
+}
+
+.singpass-loading-message {
+  color: var(--text-secondary, #6b7280);
+  display: block;
+  font-size: 0.75rem;
+  margin-top: 0.5rem;
+}
+
 .singpass-button-img {
   display: block;
   height: 40px;

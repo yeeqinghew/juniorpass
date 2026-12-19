@@ -205,7 +205,6 @@ const Routers = () => {
             }
           ></Route>
           <Route path="/verify-otp" element={<VerifyOTP />} />
-
           <Route element={<AuthenticatedRoute />}>
             <Route path="/profile" element={<Profile />} />
             <Route path="/notifications" element={<Notifications />} />

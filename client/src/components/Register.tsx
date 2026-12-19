@@ -9,6 +9,7 @@ import {
   UserAddOutlined,
   ArrowRightOutlined,
   GiftOutlined,
+  LoadingOutlined,
 } from "@ant-design/icons";
 import { Button, Form, Input, Typography, Divider, Card, Alert } from "antd";
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -42,6 +43,7 @@ const Register = () => {
   // UI State
   const [isSendingOTP, setIsSendingOTP] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [isStartingSingpass, setIsStartingSingpass] = useState(false);
   const [isEmailValid, setIsEmailValid] = useState(false);
   const [isEmailDuplicate, setIsEmailDuplicate] = useState(false);
 
@@ -51,7 +53,7 @@ const Register = () => {
     from: "/profile",
     setLoading: setGoogleLoading,
   });
-  usePageScrollLock(googleLoading);
+  usePageScrollLock(googleLoading || isStartingSingpass);
 
   // Check for referral code in URL on mount
   useEffect(() => {
@@ -157,7 +159,12 @@ const Register = () => {
   };
 
   const startSingpassRegistration = (): void => {
-    window.location.assign(`${getBaseURL()}${API_ENDPOINTS.SINGPASS_REGISTER}`);
+    if (isStartingSingpass) return;
+
+    setIsStartingSingpass(true);
+    window.setTimeout(() => {
+      window.location.assign(`${getBaseURL()}${API_ENDPOINTS.SINGPASS_REGISTER}`);
+    }, 0);
   };
 
   return (
@@ -210,13 +217,27 @@ const Register = () => {
             <button
               className="singpass-login-button"
               onClick={startSingpassRegistration}
+              disabled={isStartingSingpass}
+              aria-busy={isStartingSingpass}
             >
-              <img
-                src="https://res.cloudinary.com/dapnjtaoz/image/upload/v1797472835/register_with_singpass_white_with_outline_cywpfa.svg"
-                alt="Register with Singpass"
-                className="singpass-button-img"
-              />
+              {isStartingSingpass ? (
+                <span className="singpass-loading-content">
+                  <LoadingOutlined aria-hidden="true" />
+                  Connecting to Singpass…
+                </span>
+              ) : (
+                <img
+                  src="https://res.cloudinary.com/dapnjtaoz/image/upload/v1797472835/register_with_singpass_white_with_outline_cywpfa.svg"
+                  alt="Register with Singpass"
+                  className="singpass-button-img"
+                />
+              )}
             </button>
+            {isStartingSingpass && (
+              <span className="singpass-loading-message" role="status">
+                Redirecting securely…
+              </span>
+            )}
           </div>
 
           <Divider className="register-divider">

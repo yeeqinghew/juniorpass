@@ -101,6 +101,7 @@ export const API_ENDPOINTS = {
   REGISTER: "/auth/register",
   GOOGLE_LOGIN: "/auth/login/google",
   SINGPASS_REGISTER: "/auth/register/singpass",
+  SINGPASS_LOGIN: "/auth/login/singpass",
   VERIFY_OTP: "/auth/verify-otp",
   SEND_OTP: "/auth/send-otp",
   CHECK_EMAIL: "/auth/check-email",
