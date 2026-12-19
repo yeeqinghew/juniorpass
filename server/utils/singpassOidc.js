@@ -62,6 +62,11 @@ function getSafeJwtDetails(jwt) {
   };
 }
 
+/**
+ * Sends provider requests and logs only safe diagnostics on failure. Request
+ * bodies can contain client assertions, so credentials and tokens are never
+ * written to application logs.
+ */
 async function singpassFetch(input, init) {
   const response = await fetch(input, init);
   const url = input instanceof Request ? input.url : input.toString();
@@ -95,6 +100,12 @@ async function singpassFetch(input, init) {
   return response;
 }
 
+/**
+ * Creates FAPI private_key_jwt client authentication. Singpass verifies this
+ * short-lived ES256 assertion against the signing public key in our JWKS.
+ * The token-exchange assertion binds the authorization code via its `code`
+ * claim; PAR has no code yet and therefore omits that claim.
+ */
 async function createClientAssertionAuthentication(jwk) {
   const { SignJWT, importJWK } = await getJoseModule();
   const signingKey = await importJWK(jwk, "ES256");
@@ -121,6 +132,10 @@ async function createClientAssertionAuthentication(jwk) {
   };
 }
 
+/**
+ * Imports the private ECDH key used to decrypt encrypted Singpass responses.
+ * Its matching public JWK is published at /.well-known/jwks.json.
+ */
 async function importEncryptionKey(jwk) {
   return webcrypto.subtle.importKey(
     "jwk",
@@ -134,7 +149,8 @@ async function importEncryptionKey(jwk) {
 /**
  * Discovers and caches an OIDC configuration per Singpass app client ID.
  * Both the Login and MyInfo applications use the same JWKS-backed key pairs
- * while retaining separate client IDs and provider configurations.
+ * while retaining separate client IDs and provider configurations. Discovery
+ * supplies the PAR, authorization, token, and userinfo endpoint URLs.
  */
 async function getSingpassConfiguration(clientIdEnvironment) {
   if (!configurationPromises.has(clientIdEnvironment)) {
@@ -174,7 +190,11 @@ async function getSingpassConfiguration(clientIdEnvironment) {
   }
 }
 
-/** Serializes an extractable ephemeral DPoP key pair for short-lived Redis storage. */
+/**
+ * Serializes the request-specific DPoP key pair into the short-lived Redis
+ * transaction. The same private key must prove possession at PAR, token
+ * exchange, and (for MyInfo) userinfo.
+ */
 async function serializeDpopKeyPair(keyPair) {
   return {
     privateKey: await webcrypto.subtle.exportKey("jwk", keyPair.privateKey),
@@ -182,7 +202,7 @@ async function serializeDpopKeyPair(keyPair) {
   };
 }
 
-/** Restores a serialized DPoP key pair for the code/token exchange. */
+/** Restores the same DPoP key pair after the browser returns from Singpass. */
 async function restoreDpopKeyPair(keyPair) {
   const algorithm = { name: "ECDSA", namedCurve: keyPair.privateKey.crv };
   return {

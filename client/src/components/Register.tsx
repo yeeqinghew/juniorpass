@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   LockOutlined,
   UserOutlined,
@@ -46,6 +46,7 @@ const Register = () => {
   const [isStartingSingpass, setIsStartingSingpass] = useState(false);
   const [isEmailValid, setIsEmailValid] = useState(false);
   const [isEmailDuplicate, setIsEmailDuplicate] = useState(false);
+  const handledSingpassErrorRef = useRef<string | null>(null);
 
   // Referral State
   const [referralCode, setReferralCode] = useState<string | null>(null);
@@ -64,6 +65,41 @@ const Register = () => {
       validateReferralCode(code);
     }
   }, [location]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const singpassError = params.get("singpass_error");
+    if (
+      !singpassError ||
+      handledSingpassErrorRef.current === singpassError
+    ) {
+      return;
+    }
+    handledSingpassErrorRef.current = singpassError;
+
+    const messages: Record<string, string> = {
+      cancelled: "Singpass registration was cancelled.",
+      email_in_use: "This email is already registered with Junior Pass.",
+      missing_profile: "Singpass could not provide the information needed to register.",
+      unavailable: "Singpass registration is temporarily unavailable. Please try again.",
+      failed: "Singpass registration could not be completed. Please try again.",
+    };
+    toast.error(messages[singpassError] || messages.failed);
+    params.delete("singpass_error");
+    const search = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${location.pathname}${search ? `?${search}` : ""}`,
+    );
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    // Browser Back can restore this page from bfcache with stale loading state.
+    const resetSingpassLoading = () => setIsStartingSingpass(false);
+    window.addEventListener("pageshow", resetSingpassLoading);
+    return () => window.removeEventListener("pageshow", resetSingpassLoading);
+  }, []);
 
   // Validate referral code with backend
   const validateReferralCode = async (code: string): Promise<string | null> => {
@@ -158,6 +194,8 @@ const Register = () => {
     }
   };
 
+  // Starts the backend MyInfo registration flow, which creates the PAR/PKCE/DPoP
+  // transaction and redirects this browser to the Singpass consent screen.
   const startSingpassRegistration = (): void => {
     if (isStartingSingpass) return;
 

@@ -70,6 +70,13 @@ const Login = () => {
     );
   }, [location.pathname, location.search]);
 
+  useEffect(() => {
+    // Browser Back can restore this page from bfcache with stale loading state.
+    const resetSingpassLoading = () => setIsStartingSingpass(false);
+    window.addEventListener("pageshow", resetSingpassLoading);
+    return () => window.removeEventListener("pageshow", resetSingpassLoading);
+  }, []);
+
   const handleLogin = async (values: LoginValues): Promise<void> => {
     try {
       const email = values.email.trim().toLowerCase();
@@ -96,6 +103,8 @@ const Login = () => {
     console.error("Google login could not be completed");
   };
 
+  // Starts the backend Singpass Login flow, which creates the PAR/PKCE/DPoP
+  // transaction and redirects this browser to the Singpass consent screen.
   const startSingpassLogin = (): void => {
     if (isStartingSingpass) return;
 

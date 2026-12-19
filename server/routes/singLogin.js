@@ -69,6 +69,11 @@ function getCallbackUrl(req) {
   return new URL(`${req.protocol}://${req.get("host")}${req.originalUrl}`);
 }
 
+/**
+ * Starts OIDC Login: create state/nonce, PKCE verifier, and an ephemeral DPoP
+ * key pair; save them in Redis; submit a signed PAR; then redirect the browser
+ * to the returned Singpass authorization URL.
+ */
 router.get("/", async (req, res) => {
   try {
     const { oidc, configuration } = await getSingpassConfiguration(
@@ -100,7 +105,8 @@ router.get("/", async (req, res) => {
         "SINGPASS_LOGIN_AUTHENTICATION_CONTEXT_TYPE",
       ),
     };
-    const contextMessage = process.env.SINGPASS_LOGIN_AUTHENTICATION_CONTEXT_MESSAGE?.trim();
+    const contextMessage =
+      process.env.SINGPASS_LOGIN_AUTHENTICATION_CONTEXT_MESSAGE?.trim();
     if (contextMessage) {
       parameters.authentication_context_message = contextMessage;
     }
@@ -112,11 +118,22 @@ router.get("/", async (req, res) => {
     );
     return res.redirect(302, authorizationUrl.href);
   } catch (error) {
-    console.error("Unable to start Singpass login:", await describeSingpassError(error));
-    return res.redirect(302, frontendUrl("/login", { singpass_error: "unavailable" }));
+    console.error(
+      "Unable to start Singpass login:",
+      await describeSingpassError(error),
+    );
+    return res.redirect(
+      302,
+      frontendUrl("/login", { singpass_error: "unavailable" }),
+    );
   }
 });
 
+/**
+ * Completes OIDC Login: consume the one-time state, restore the original DPoP
+ * key, exchange the authorization code with PKCE and nonce validation, then
+ * match the verified Singpass `sub` to an existing JuniorPass account.
+ */
 router.get("/callback", async (req, res) => {
   try {
     const transaction = await consumeTransaction(req.query.state);
@@ -125,7 +142,10 @@ router.get("/callback", async (req, res) => {
 
     if (req.query.error) {
       logSingpassLogin("provider_cancelled", { error: req.query.error });
-      return res.redirect(302, frontendUrl("/login", { singpass_error: "cancelled" }));
+      return res.redirect(
+        302,
+        frontendUrl("/login", { singpass_error: "cancelled" }),
+      );
     }
 
     const { oidc, configuration } = await getSingpassConfiguration(
@@ -145,7 +165,8 @@ router.get("/callback", async (req, res) => {
       { DPoP: dpop },
     );
     const claims = tokens.claims();
-    if (!claims?.sub) throw new Error("Singpass did not return a verified identity");
+    if (!claims?.sub)
+      throw new Error("Singpass did not return a verified identity");
     logSingpassLogin("token_exchange_complete");
 
     const user = await pool.query(
@@ -174,7 +195,10 @@ router.get("/callback", async (req, res) => {
       errorMessage: error.message,
     });
     console.error("Singpass login callback failed:", error.message);
-    return res.redirect(302, frontendUrl("/login", { singpass_error: "failed" }));
+    return res.redirect(
+      302,
+      frontendUrl("/login", { singpass_error: "failed" }),
+    );
   }
 });
 

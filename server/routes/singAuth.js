@@ -113,6 +113,8 @@ async function singpassFetch(input, init) {
   return response;
 }
 
+// Creates the short-lived ES256 private_key_jwt that Singpass verifies
+// against our signing public key published at /.well-known/jwks.json.
 async function createClientAssertionAuthentication(jwk) {
   const { SignJWT, importJWK } = await getJoseModule();
   const signingKey = await importJWK(jwk, "ES256");
@@ -139,6 +141,7 @@ async function createClientAssertionAuthentication(jwk) {
   };
 }
 
+// Imports the ECDH private key used to decrypt encrypted Singpass responses.
 async function importEncryptionKey(jwk) {
   return webcrypto.subtle.importKey(
     "jwk",
@@ -149,6 +152,9 @@ async function importEncryptionKey(jwk) {
   );
 }
 
+// Discovers the OIDC endpoints and configures signing plus response decryption
+// for the MyInfo client. Discovery provides PAR, authorization, token, and
+// userinfo endpoint URLs.
 async function getOidcConfiguration() {
   oidcConfigurationPromise ??= (async () => {
     const oidc = await getOidcModule();
@@ -182,6 +188,8 @@ async function getOidcConfiguration() {
   }
 }
 
+// Saves the request-specific DPoP key pair with the Redis transaction so the
+// exact same proof-of-possession key is used after the browser callback.
 async function serializeDpopKeyPair(keyPair) {
   return {
     privateKey: await webcrypto.subtle.exportKey("jwk", keyPair.privateKey),
@@ -189,6 +197,7 @@ async function serializeDpopKeyPair(keyPair) {
   };
 }
 
+// Restores the ephemeral DPoP key pair for the token and userinfo requests.
 async function restoreDpopKeyPair(keyPair) {
   const algorithm = { name: "ECDSA", namedCurve: keyPair.privateKey.crv };
   return {
@@ -280,6 +289,11 @@ async function describeSingpassError(error) {
   return `Singpass responded with HTTP ${response.status}${responseBody ? `: ${responseBody}` : ""}`;
 }
 
+/**
+ * Starts MyInfo registration: create state/nonce, PKCE verifier, and an
+ * ephemeral DPoP key pair; persist them in Redis; submit signed PAR; then
+ * redirect the browser to the Singpass authorization URL.
+ */
 router.get("/", async (req, res) => {
   try {
     const { oidc, configuration } = await getOidcConfiguration();
@@ -324,6 +338,11 @@ router.get("/", async (req, res) => {
   }
 });
 
+/**
+ * Completes MyInfo registration: consume the one-time state, restore DPoP,
+ * exchange the authorization code with PKCE and nonce validation, decrypt and
+ * retrieve the consented MyInfo profile, then link or create the user account.
+ */
 router.get("/callback", async (req, res) => {
   try {
     const transaction = await consumeTransaction(req.query.state);
