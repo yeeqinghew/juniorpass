@@ -78,9 +78,7 @@ app.use((req, res, next) => {
 // ROUTES
 const apiRouter = express.Router();
 
-apiRouter.use("/auth/register/singpass", require("./routes/singAuth"));
-apiRouter.use("/auth/login/singpass", require("./routes/singLogin"));
-apiRouter.use("/auth/singpass/session", require("./routes/singpassSession"));
+apiRouter.use("/auth", require("./routes/auth/singpass"));
 apiRouter.use("/auth", require("./routes/jwtAuth"));
 apiRouter.use("/admins", require("./routes/admins"));
 apiRouter.use("/partners", require("./routes/partners"));
