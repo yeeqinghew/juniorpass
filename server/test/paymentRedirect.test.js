@@ -21,7 +21,7 @@ test("uses the deployed requesting frontend", () => {
     getPaymentRedirectUrl(requestFrom("https://www.juniorpass.sg"), {
       NODE_ENV: "production",
       ALLOWED_ORIGINS: "https://www.juniorpass.sg",
-      FRONTEND_URL: "http://localhost:5173",
+      MAIN_FRONTEND_URL: "http://localhost:5173",
     }),
     "https://www.juniorpass.sg/profile",
   );
@@ -32,7 +32,7 @@ test("never returns localhost in production", () => {
     getPaymentRedirectUrl(requestFrom("http://localhost:5173"), {
       NODE_ENV: "production",
       ALLOWED_ORIGINS: "http://localhost:5173",
-      FRONTEND_URL: "http://localhost:5173",
+      MAIN_FRONTEND_URL: "http://localhost:5173",
     }),
     "https://www.juniorpass.sg/profile",
   );

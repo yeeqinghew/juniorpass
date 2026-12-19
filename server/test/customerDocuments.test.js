@@ -99,7 +99,7 @@ test("escapes stored user content in customer document emails", async () => {
     userId: bookingRow.user_id,
   });
   const html = buildDocumentEmail(document, {
-    FRONTEND_URL: "https://staging.juniorpass.sg",
+    MAIN_FRONTEND_URL: "https://staging.juniorpass.sg",
   });
 
   assert.doesNotMatch(html, /Parent <Name>/);

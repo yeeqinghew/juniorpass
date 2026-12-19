@@ -25,7 +25,7 @@ test("creates an opaque reset token and stores only its digest", () => {
 
 test("uses the trusted calling site before the configured fallback", () => {
   const env = {
-    FRONTEND_URL: "https://staging.example.com/",
+    MAIN_FRONTEND_URL: "https://staging.example.com/",
     ALLOWED_ORIGINS: "https://partner.example.com",
     NODE_ENV: "staging",
   };
@@ -38,7 +38,7 @@ test("uses the trusted calling site before the configured fallback", () => {
 
 test("uses the configured frontend URL when no trusted origin is available", () => {
   const env = {
-    FRONTEND_URL: "https://staging.example.com/",
+    MAIN_FRONTEND_URL: "https://staging.example.com/",
     NODE_ENV: "staging",
   };
 
@@ -77,14 +77,15 @@ test("allows localhost links only outside deployed environments", () => {
 });
 
 test("URL-encodes the reset token", () => {
-  const url = buildResetPasswordUrl(requestFrom("http://localhost:5173"), "a+b/c", {
-    NODE_ENV: "development",
-  });
-
-  assert.equal(
-    url,
-    "http://localhost:5173/reset-password?token=a%2Bb%2Fc",
+  const url = buildResetPasswordUrl(
+    requestFrom("http://localhost:5173"),
+    "a+b/c",
+    {
+      NODE_ENV: "development",
+    },
   );
+
+  assert.equal(url, "http://localhost:5173/reset-password?token=a%2Bb%2Fc");
 });
 
 test("prefers the corrected reset table while supporting legacy deployments", async () => {
@@ -95,7 +96,10 @@ test("prefers the corrected reset table while supporting legacy deployments", as
     query: async () => ({ rows: [{ table_name: "passwordresets" }] }),
   };
 
-  assert.equal(await resolvePasswordResetTable(correctedPool), "password_resets");
+  assert.equal(
+    await resolvePasswordResetTable(correctedPool),
+    "password_resets",
+  );
   assert.equal(await resolvePasswordResetTable(legacyPool), "passwordresets");
 });
 

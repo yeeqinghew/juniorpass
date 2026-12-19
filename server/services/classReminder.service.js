@@ -35,7 +35,7 @@ const formatSingaporeDateTime = (value) =>
   }).format(new Date(value));
 
 const getMainSiteUrl = (env = process.env) => {
-  const configuredUrl = (env.FRONTEND_URL || env.CLIENT_URL || "").trim();
+  const configuredUrl = (env.MAIN_FRONTEND_URL || "").trim();
   if (configuredUrl) return configuredUrl.replace(/\/+$/, "");
   if (env.NODE_ENV === "staging") return "https://staging.juniorpass.sg";
   if (env.NODE_ENV === "production") return "https://www.juniorpass.sg";
@@ -73,8 +73,7 @@ const buildReminderEmail = (occurrence, env = process.env) => {
   };
 
   return Object.entries(values).reduce(
-    (html, [key, value]) =>
-      html.replaceAll(`{{${key}}}`, escapeHtml(value)),
+    (html, [key, value]) => html.replaceAll(`{{${key}}}`, escapeHtml(value)),
     reminderEmailTemplate,
   );
 };
@@ -130,7 +129,9 @@ const prepareReminder = async (db, occurrence) => {
 
     const reminder = reminderResult.rows[0];
     if (!reminder) {
-      throw new Error("Unable to create or load the class reminder delivery record");
+      throw new Error(
+        "Unable to create or load the class reminder delivery record",
+      );
     }
 
     if (!reminder.notification_id) {
@@ -298,8 +299,7 @@ const runClassReminders = async ({
 
 const shouldRunClassReminders = (env = process.env) =>
   env.CLASS_REMINDERS_ENABLED === "true" ||
-  (env.NODE_ENV === "production" &&
-    env.CLASS_REMINDERS_ENABLED !== "false");
+  (env.NODE_ENV === "production" && env.CLASS_REMINDERS_ENABLED !== "false");
 
 const startClassReminderScheduler = ({
   run = runClassReminders,

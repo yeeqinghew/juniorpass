@@ -47,7 +47,7 @@ async function consumeTransaction(prefix, state) {
 }
 
 function frontendUrl(pathname, parameters = {}) {
-  const url = new URL(getRequiredEnvironment("FRONTEND_URL"));
+  const url = new URL(getRequiredEnvironment("MAIN_FRONTEND_URL"));
   url.pathname = pathname;
   Object.entries(parameters).forEach(([key, value]) => {
     if (value) url.searchParams.set(key, value);

@@ -187,16 +187,9 @@ CREATE TABLE partners (
     credit NUMERIC(12, 4) DEFAULT 0,  -- Unsettled partner credit balance
     picture VARCHAR(1000),
     contact_number VARCHAR(8),
-    uen VARCHAR(10),
-    uen_verification_status VARCHAR(24) CHECK (
-      uen_verification_status IS NULL OR
-      uen_verification_status IN ('MATCHED', 'INACTIVE', 'NOT_FOUND')
-    ),
-    uen_official_name TEXT,
-    uen_entity_type TEXT,
-    uen_registry_status TEXT,
-    uen_verified_at TIMESTAMPTZ,
-    uen_verification_snapshot JSONB,
+    singpass_business_subject VARCHAR(255) UNIQUE,
+    singpass_business_uen VARCHAR(10),
+    singpass_business_verified_at TIMESTAMPTZ,
     categories categories[],
     is_profile_complete BOOLEAN DEFAULT true,
     requires_password_change BOOLEAN DEFAULT false,
@@ -212,7 +205,9 @@ CREATE TABLE partners (
 -- Existing partners are marked as complete with no password change required
 CREATE INDEX IF NOT EXISTS idx_partners_profile_complete ON partners(is_profile_complete);
 CREATE INDEX IF NOT EXISTS idx_partners_password_change ON partners(requires_password_change);
-CREATE INDEX IF NOT EXISTS idx_partners_uen ON partners(uen) WHERE uen IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_partners_singpass_business_verified_at
+    ON partners(singpass_business_verified_at)
+    WHERE singpass_business_verified_at IS NOT NULL;
 
 CREATE TRIGGER set_timestamp_partners
     BEFORE UPDATE ON partners

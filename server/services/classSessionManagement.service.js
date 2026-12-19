@@ -128,7 +128,7 @@ const formatWallClock = (value) =>
   }).format(new Date(value));
 
 const getMainSiteUrl = (env = process.env) => {
-  const configuredUrl = (env.FRONTEND_URL || env.CLIENT_URL || "").trim();
+  const configuredUrl = (env.MAIN_FRONTEND_URL || "").trim();
   if (configuredUrl) return configuredUrl.replace(/\/+$/, "");
   if (env.NODE_ENV === "staging") return "https://staging.juniorpass.sg";
   if (env.NODE_ENV === "production") return "https://www.juniorpass.sg";
@@ -156,7 +156,8 @@ const getChangeCopy = ({ action, listingTitle, oldDate, newDate, reason }) => {
       message: `${listingTitle} has moved from ${formatWallClock(oldDate)} to ${formatWallClock(newDate)}.`,
       emailSubject: `Class rescheduled: ${listingTitle}`,
       heading: "Your class session has moved",
-      intro: "Your activity partner has rescheduled the following class session.",
+      intro:
+        "Your activity partner has rescheduled the following class session.",
       dateLabel: "New session time",
       dateValue: formatWallClock(newDate),
     };
@@ -168,7 +169,8 @@ const getChangeCopy = ({ action, listingTitle, oldDate, newDate, reason }) => {
     message: `A make-up class for the cancelled ${listingTitle} session has been scheduled for ${formatWallClock(newDate)}.`,
     emailSubject: `Make-up class scheduled: ${listingTitle}`,
     heading: "A make-up class has been scheduled",
-    intro: "Your activity partner has arranged a replacement for a cancelled session.",
+    intro:
+      "Your activity partner has arranged a replacement for a cancelled session.",
     dateLabel: "Make-up class",
     dateValue: formatWallClock(newDate),
   };
@@ -202,7 +204,10 @@ const buildSessionChangeEmail = ({ recipient, copy, details, env }) => {
 
   return Object.entries(values).reduce(
     (html, [key, value]) =>
-      html.replaceAll(`{{${key}}}`, key.endsWith("Row") ? value : escapeHtml(value)),
+      html.replaceAll(
+        `{{${key}}}`,
+        key.endsWith("Row") ? value : escapeHtml(value),
+      ),
     sessionChangeEmailTemplate,
   );
 };
@@ -292,7 +297,10 @@ const changePartnerSession = async ({
         transactionOpen = false;
         return {
           status: 400,
-          payload: { error: "The replacement session must have a future start and a later end time" },
+          payload: {
+            error:
+              "The replacement session must have a future start and a later end time",
+          },
         };
       }
     }
@@ -392,7 +400,8 @@ const changePartnerSession = async ({
           status: 409,
           payload: {
             code: "CHILD_SCHEDULE_CONFLICT",
-            error: "The new time conflicts with another booking for one or more children",
+            error:
+              "The new time conflicts with another booking for one or more children",
             conflicts: conflicts.rows,
           },
         };
@@ -444,7 +453,9 @@ const changePartnerSession = async ({
         transactionOpen = false;
         return {
           status: 409,
-          payload: { error: "A make-up class has already been created for this session" },
+          payload: {
+            error: "A make-up class has already been created for this session",
+          },
         };
       }
     }
@@ -488,7 +499,10 @@ const changePartnerSession = async ({
         parent_email: occurrence.parent_email,
         child_names: [],
       };
-      if (occurrence.child_name && !recipient.child_names.includes(occurrence.child_name)) {
+      if (
+        occurrence.child_name &&
+        !recipient.child_names.includes(occurrence.child_name)
+      ) {
         recipient.child_names.push(occurrence.child_name);
       }
       users.set(occurrence.user_id, recipient);

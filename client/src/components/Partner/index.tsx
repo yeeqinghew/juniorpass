@@ -44,7 +44,7 @@ type PartnerDetails = {
   categories?: string[];
   created_at?: string;
   picture?: string;
-  is_uen_verified?: boolean;
+  is_singpass_business_verified?: boolean;
 };
 
 type PartnerListing = {
@@ -515,13 +515,13 @@ const Partner = () => {
           <div className="partner-header-info">
             <Title level={2} className="partner-name">
               {partner?.partner_name}
-              {partner?.is_uen_verified && (
+              {partner?.is_singpass_business_verified && (
                 <span
                   className="partner-verified-badge"
-                  title="This business has a verified UEN"
+                  title="This partner account has been verified with Singpass"
                 >
                   <SafetyCertificateFilled aria-hidden="true" />
-                  Verified business
+                  Verified partner
                 </span>
               )}
             </Title>

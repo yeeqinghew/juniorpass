@@ -80,6 +80,7 @@ const apiRouter = express.Router();
 
 apiRouter.use("/auth", require("./routes/auth/singpass"));
 apiRouter.use("/auth", require("./routes/jwtAuth"));
+apiRouter.use(require("./routes/partnerSingpass"));
 apiRouter.use("/admins", require("./routes/admins"));
 apiRouter.use("/partners", require("./routes/partners"));
 apiRouter.use("/listings", require("./routes/listings"));

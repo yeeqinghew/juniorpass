@@ -30,10 +30,11 @@ const getResetPasswordBaseUrl = (req, env = process.env) => {
   // The same reset email is used by the parent site and partner portal.
   // An explicitly trusted calling origin must therefore win over the
   // main-site fallback configured for emails without an Origin header.
-  const configuredUrl = (env.FRONTEND_URL || env.CLIENT_URL || "").trim();
+  const configuredUrl = (env.MAIN_FRONTEND_URL || "").trim();
   if (configuredUrl) return withoutTrailingSlash(configuredUrl);
 
-  const isDeployed = env.NODE_ENV === "production" || env.NODE_ENV === "staging";
+  const isDeployed =
+    env.NODE_ENV === "production" || env.NODE_ENV === "staging";
   if (!isDeployed && requestOrigin && isLocalOrigin(requestOrigin)) {
     return withoutTrailingSlash(requestOrigin);
   }
@@ -61,7 +62,7 @@ const resolvePasswordResetTable = async (pool) => {
   `);
   const tableName = result.rows[0]?.table_name;
 
-  if (!['password_resets', 'passwordresets'].includes(tableName)) {
+  if (!["password_resets", "passwordresets"].includes(tableName)) {
     throw new Error("Password reset table is missing");
   }
 

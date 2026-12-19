@@ -152,17 +152,21 @@ async function importEncryptionKey(jwk) {
  * while retaining separate client IDs and provider configurations. Discovery
  * supplies the PAR, authorization, token, and userinfo endpoint URLs.
  */
-async function getSingpassConfiguration(clientIdEnvironment) {
-  if (!configurationPromises.has(clientIdEnvironment)) {
+async function getSingpassConfiguration(
+  clientIdEnvironment,
+  issuerEnvironment = "SINGPASS_ISSUER_URL",
+) {
+  const configurationKey = `${issuerEnvironment}:${clientIdEnvironment}`;
+  if (!configurationPromises.has(configurationKey)) {
     configurationPromises.set(
-      clientIdEnvironment,
+      configurationKey,
       (async () => {
         const oidc = await getOidcModule();
         const signingJwk = parsePrivateJwk("SINGPASS_SIG_PRIVATE_KEY");
         const encryptionJwk = parsePrivateJwk("SINGPASS_ENC_PRIVATE_KEY");
         const encryptionKey = await importEncryptionKey(encryptionJwk);
         const configuration = await oidc.discovery(
-          new URL(getRequiredEnvironment("SINGPASS_ISSUER_URL")),
+          new URL(getRequiredEnvironment(issuerEnvironment)),
           getRequiredEnvironment(clientIdEnvironment),
           undefined,
           await createClientAssertionAuthentication(signingJwk),
@@ -183,9 +187,9 @@ async function getSingpassConfiguration(clientIdEnvironment) {
   }
 
   try {
-    return await configurationPromises.get(clientIdEnvironment);
+    return await configurationPromises.get(configurationKey);
   } catch (error) {
-    configurationPromises.delete(clientIdEnvironment);
+    configurationPromises.delete(configurationKey);
     throw error;
   }
 }

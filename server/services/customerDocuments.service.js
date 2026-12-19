@@ -32,7 +32,7 @@ const formatDateTime = (value) =>
 const formatMoney = (value) => `SGD ${Number(value).toFixed(2)}`;
 
 const getMainSiteUrl = (env = process.env) => {
-  const configured = String(env.FRONTEND_URL || env.CLIENT_URL || "").trim();
+  const configured = String(env.MAIN_FRONTEND_URL || "").trim();
   if (configured) return configured.replace(/\/+$/, "");
   if (env.NODE_ENV === "staging") return "https://staging.juniorpass.sg";
   if (env.NODE_ENV === "production") return "https://www.juniorpass.sg";
@@ -50,13 +50,15 @@ const formatAddress = (value) => {
     }
   }
   if (!parsed || typeof parsed !== "object") return String(value);
-  return [
-    parsed.ADDRESS || parsed.address,
-    parsed.BUILDING || parsed.building,
-    parsed.POSTAL_CODE || parsed.postal_code,
-  ]
-    .filter(Boolean)
-    .join(", ") || "To be confirmed";
+  return (
+    [
+      parsed.ADDRESS || parsed.address,
+      parsed.BUILDING || parsed.building,
+      parsed.POSTAL_CODE || parsed.postal_code,
+    ]
+      .filter(Boolean)
+      .join(", ") || "To be confirmed"
+  );
 };
 
 const packageLabel = (value) =>
@@ -65,17 +67,15 @@ const packageLabel = (value) =>
     "short-term": "Short term",
     "full-term": "Full term",
     trial: "Trial",
-  })[value] || value || "Class package";
+  })[value] ||
+  value ||
+  "Class package";
 
 const bookingReference = (id) => `JPB-${String(id).toUpperCase()}`;
 const receiptReference = (reference) =>
   `JPR-${String(reference).toUpperCase()}`;
 
-async function getBookingConfirmation({
-  db = pool,
-  bookingId,
-  userId = null,
-}) {
+async function getBookingConfirmation({ db = pool, bookingId, userId = null }) {
   const result = await db.query(
     `SELECT b.booking_id, b.user_id, b.start_date, b.end_date,
             b.enrolled_package_type, b.classes_total, b.charged_credits,
@@ -102,8 +102,7 @@ async function getBookingConfirmation({
   const policy = bookingPolicyFromSnapshot(row.policy_snapshot);
   const classStart = new Date(row.start_date);
   const cancellationDeadline = new Date(
-    classStart.getTime() -
-      policy.cancellation_notice_hours * 60 * 60 * 1000,
+    classStart.getTime() - policy.cancellation_notice_hours * 60 * 60 * 1000,
   );
 
   return {
@@ -183,9 +182,18 @@ function buildDocumentEmail(document, env = process.env) {
         ["Class", document.class_title],
         ["Child", document.child_name],
         ["Partner", document.partner_name],
-        ["Date and time", `${formatDateTime(document.start_date)} – ${formatDateTime(document.end_date)}`],
-        ["Location", `${document.outlet_name || "Outlet"}, ${document.outlet_address}`],
-        ["Package", `${document.package_label} · ${document.classes_total} classes`],
+        [
+          "Date and time",
+          `${formatDateTime(document.start_date)} – ${formatDateTime(document.end_date)}`,
+        ],
+        [
+          "Location",
+          `${document.outlet_name || "Outlet"}, ${document.outlet_address}`,
+        ],
+        [
+          "Package",
+          `${document.package_label} · ${document.classes_total} classes`,
+        ],
         ["Credits charged", `${document.credits_charged} credits`],
         ["Status", document.status],
       ]
@@ -208,7 +216,9 @@ function buildDocumentEmail(document, env = process.env) {
   const values = {
     logoUrl: `${getMainSiteUrl(env)}/juniorpass-logo.png`,
     eyebrow: isBooking ? "Booking confirmation" : "Payment receipt",
-    title: isBooking ? "Your class is confirmed" : "Your credit top-up is complete",
+    title: isBooking
+      ? "Your class is confirmed"
+      : "Your credit top-up is complete",
     customerName: document.customer_name || "there",
     intro: isBooking
       ? "your class booking has been confirmed. Keep this confirmation for your records."
@@ -223,7 +233,12 @@ function buildDocumentEmail(document, env = process.env) {
 
   return Object.entries(values).reduce(
     (html, [key, value]) =>
-      html.replaceAll(`{{${key}}}`, ["detailRows", "policySection"].includes(key) ? value : escapeHtml(value)),
+      html.replaceAll(
+        `{{${key}}}`,
+        ["detailRows", "policySection"].includes(key)
+          ? value
+          : escapeHtml(value),
+      ),
     emailTemplate,
   );
 }

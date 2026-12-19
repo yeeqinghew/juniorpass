@@ -30,15 +30,15 @@ function getPaymentRedirectUrl(req, env = process.env) {
       .map((origin) => withoutTrailingSlash(origin.trim()))
       .filter(Boolean),
   );
-  const requestOrigin = withoutTrailingSlash((req?.get?.("origin") || "").trim());
+  const requestOrigin = withoutTrailingSlash(
+    (req?.get?.("origin") || "").trim(),
+  );
   const configuredOrigin = withoutTrailingSlash(
-    (env.FRONTEND_URL || env.CLIENT_URL || "").trim(),
+    (env.MAIN_FRONTEND_URL || "").trim(),
   );
 
   const originIsUsable = (origin) =>
-    origin &&
-    isValidHttpUrl(origin) &&
-    (!isDeployed || !isLocalUrl(origin));
+    origin && isValidHttpUrl(origin) && (!isDeployed || !isLocalUrl(origin));
 
   let frontendOrigin;
   if (originIsUsable(requestOrigin) && allowedOrigins.has(requestOrigin)) {
