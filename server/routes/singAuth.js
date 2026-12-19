@@ -19,7 +19,10 @@ let oidcConfigurationPromise;
 let joseModulePromise;
 
 function logSingpassRegistration(event, details = {}) {
-  console.info("Singpass registration trace:", JSON.stringify({ event, ...details }));
+  console.info(
+    "Singpass registration trace:",
+    JSON.stringify({ event, ...details }),
+  );
 }
 
 function getRequiredEnvironment(name) {
@@ -317,11 +320,10 @@ router.get("/", async (req, res) => {
       configuration,
       {
         response_type: "code",
-        scope:
-          process.env.SINGPASS_MYINFO_REGISTRATION_SCOPES || DEFAULT_SCOPES,
+        scope: process.env.SINGPASS_MYINFO_SCOPES || DEFAULT_SCOPES,
         state,
         nonce,
-        redirect_uri: getRequiredEnvironment("SINGPASS_REDIRECT_URI"),
+        redirect_uri: getRequiredEnvironment("SINGPASS_MYINFO_REDIRECT_URI"),
         code_challenge_method: "S256",
         code_challenge: codeChallenge,
       },
