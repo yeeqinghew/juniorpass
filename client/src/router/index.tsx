@@ -207,7 +207,7 @@ const Routers = () => {
           ></Route>
           <Route path="/verify-otp" element={<VerifyOTP />} />
           <Route
-            path="/auth/singpass/complete"
+            path="/singpass/complete"
             element={<SingpassComplete />}
           />
 

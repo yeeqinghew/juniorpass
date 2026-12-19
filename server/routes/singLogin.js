@@ -166,7 +166,7 @@ router.get("/callback", async (req, res) => {
     });
     return res.redirect(
       302,
-      `${frontendUrl("/auth/singpass/complete")}#ticket=${encodeURIComponent(ticket)}&flow=login`,
+      `${frontendUrl("/singpass/complete")}#ticket=${encodeURIComponent(ticket)}&flow=login`,
     );
   } catch (error) {
     logSingpassLogin("callback_failed", {

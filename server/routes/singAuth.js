@@ -245,7 +245,7 @@ async function redirectToFrontendSession(res, userId) {
   });
   return res.redirect(
     302,
-    `${frontendUrl("/auth/singpass/complete")}#ticket=${encodeURIComponent(ticket)}&flow=register`,
+    `${frontendUrl("/singpass/complete")}#ticket=${encodeURIComponent(ticket)}&flow=register`,
   );
 }
 
