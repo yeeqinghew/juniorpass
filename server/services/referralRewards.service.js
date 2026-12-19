@@ -198,7 +198,8 @@ async function runReferralRewards({ dbPool = pool } = {}) {
 
 const shouldRunReferralRewards = (env = process.env) =>
   env.REFERRAL_REWARDS_ENABLED === "true" ||
-  (env.NODE_ENV === "production" && env.REFERRAL_REWARDS_ENABLED !== "false");
+  (["staging", "production"].includes(env.NODE_ENV) &&
+    env.REFERRAL_REWARDS_ENABLED !== "false");
 
 function startReferralRewardScheduler({ run = runReferralRewards, env = process.env } = {}) {
   if (!shouldRunReferralRewards(env)) return () => {};

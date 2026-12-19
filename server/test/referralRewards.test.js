@@ -105,8 +105,9 @@ test("does not award before a confirmed booking becomes non-refundable", async (
   assert.equal(pool.queries.some(({ sql }) => sql.startsWith("UPDATE users")), false);
 });
 
-test("scheduler defaults on only in production and supports an explicit override", () => {
+test("scheduler defaults on in deployed environments and supports an explicit override", () => {
   assert.equal(shouldRunReferralRewards({ NODE_ENV: "production" }), true);
+  assert.equal(shouldRunReferralRewards({ NODE_ENV: "staging" }), true);
   assert.equal(shouldRunReferralRewards({ NODE_ENV: "production", REFERRAL_REWARDS_ENABLED: "false" }), false);
   assert.equal(shouldRunReferralRewards({ NODE_ENV: "development" }), false);
   assert.equal(shouldRunReferralRewards({ NODE_ENV: "development", REFERRAL_REWARDS_ENABLED: "true" }), true);
