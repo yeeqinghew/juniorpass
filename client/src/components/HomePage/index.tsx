@@ -461,6 +461,11 @@ function HomePage() {
                   Three simple steps to unlock amazing learning experiences for
                   your child
                 </Text>
+                <Link to="/login" className="join-us-singpass-note">
+                  <SafetyCertificateOutlined aria-hidden="true" />
+                  Secure sign-in with Singpass is available for existing Junior
+                  Pass accounts.
+                </Link>
               </div>
 
               {/* Cards Section */}

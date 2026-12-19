@@ -91,7 +91,7 @@ const Footer = () => {
           </Flex>
         </Flex>
         <Divider></Divider>© Copyright {new Date().getFullYear()} Junior Pass
-        (UEN: 202411484C)
+        (UEN: 202657556W)
       </Foot>
     );
   }
@@ -150,7 +150,7 @@ const Footer = () => {
       <Divider />
       {/* Copyright and UEN */}
       <Flex className="site-footer-centered">
-        © Copyright {new Date().getFullYear()} Junior Pass (UEN: 202411484C)
+        © Copyright {new Date().getFullYear()} Junior Pass (UEN: 202657556W)
       </Flex>
     </Foot>
   );

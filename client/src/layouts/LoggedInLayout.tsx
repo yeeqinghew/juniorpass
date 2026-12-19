@@ -233,7 +233,7 @@ const LoggedInLayout = () => {
           </Flex>
         </Flex>
         <Divider></Divider>© Copyright {new Date().getFullYear()} Junior Pass
-        (UEN: 202411484C)
+        (UEN: 202657556W)
       </Footer>
     );
   }

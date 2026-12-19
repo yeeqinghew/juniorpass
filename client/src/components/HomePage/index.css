@@ -661,6 +661,21 @@ html {
     display: block;
 }
 
+.join-us-singpass-note {
+    align-items: center;
+    color: var(--text-secondary);
+    display: inline-flex;
+    font-size: var(--font-size-sm);
+    gap: var(--spacing-xs);
+    margin-top: var(--spacing-md);
+    text-decoration: none;
+}
+
+.join-us-singpass-note:hover {
+    color: var(--primary-dark);
+    text-decoration: underline;
+}
+
 .join-us-cards-row {
     margin-bottom: var(--spacing-2xl);
     position: relative;
