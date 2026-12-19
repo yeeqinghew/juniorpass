@@ -136,10 +136,10 @@ async function awardReferralForQualifyingBooking({ dbPool = pool, referralId }) 
        VALUES
          ($1, $2, 'referral_completed', 'Referral reward earned',
           'Your friend made a qualifying class booking. You earned 2 credits.',
-          jsonb_build_object('reward_credits', $4::integer, 'referral_id', $5::uuid, 'booking_id', $6::uuid)),
+          jsonb_build_object('reward_credits', $4::integer, 'referral_id', $5::integer, 'booking_id', $6::uuid)),
          ($1, $3, 'referral_bonus', 'Referral reward earned',
           'Your qualifying class booking unlocked 2 referral credits.',
-          jsonb_build_object('reward_credits', $4::integer, 'referral_id', $5::uuid, 'booking_id', $6::uuid))`,
+          jsonb_build_object('reward_credits', $4::integer, 'referral_id', $5::integer, 'booking_id', $6::uuid))`,
       [AUTH_ROLES.USER, referral.referrer_id, referral.referee_id,
         REFERRAL_REWARD_CREDITS, referral.id, booking.booking_id],
     );
